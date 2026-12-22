@@ -1,0 +1,216 @@
+import SwiftUI
+
+/// 箱を 1 つずつ大きく見せる一覧。「とどいた」「つくった」の両方で使う
+struct BoxCarouselView: View {
+    let origin: BoxOrigin
+    var onCreate: () -> Void
+    var onReceive: () -> Void
+
+    @Environment(BoxStore.self) private var store
+    @State private var currentID: Box.ID?
+    @State private var openingBox: Box?
+    @State private var sendingBox: Box?
+    @State private var deletingBox: Box?
+    @State private var errorMessage: String?
+
+    private var boxes: [Box] { store.boxes.filter { $0.origin == origin } }
+    private var current: Box? { boxes.first { $0.id == currentID } ?? boxes.first }
+    private var label: String { origin == .received ? "とどいた箱" : "つくった箱" }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if boxes.isEmpty { emptyView } else { content }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.night)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("箱を作る", systemImage: "plus", action: onCreate)
+                }
+            }
+        }
+        .fullScreenCover(item: $openingBox) { OpenBoxView(box: $0) }
+        .sheet(item: $sendingBox) { SendBoxView(box: $0) }
+        .confirmationDialog(
+            "「\(deletingBox?.title ?? "")」を削除しますか？",
+            isPresented: Binding(presenting: $deletingBox),
+            titleVisibility: .visible,
+            presenting: deletingBox
+        ) { box in
+            Button("削除", role: .destructive) { delete(box) }
+        } message: { box in
+            Text(box.shareCode != nil && box.origin == .created ? "相手がまだ受け取っていない場合、受け取れなくなります。" : "元に戻せません。")
+        }
+        .alert("削除できませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
+            Text(errorMessage ?? "")
+        }
+    }
+
+    private var content: some View {
+        VStack(spacing: 0) {
+            header
+            // 日付が変わった瞬間に「きょう」へ切り替わるよう、1 分ごとに見直す
+            TimelineView(.everyMinute) { context in
+                carousel(now: max(context.date, .now))
+            }
+            dots.padding(.top, 18)
+            actions.padding(.vertical, 18)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("おくりばこ")
+                .font(.system(.largeTitle, design: .serif, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            Text("\(label) \(boxes.count)つ・左右にスワイプ")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 22)
+        .padding(.bottom, 16)
+    }
+
+    private func carousel(now: Date) -> some View {
+        GeometryReader { proxy in
+            let cardWidth = min(proxy.size.width * 0.74, 340)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 14) {
+                    ForEach(boxes) { box in
+                        BoxCarouselItem(box: box, label: label, now: now, isCurrent: box.id == current?.id) {
+                            openingBox = box
+                        }
+                        .frame(width: cardWidth)
+                        .scrollTransition { view, phase in
+                            view
+                                .scaleEffect(phase.isIdentity ? 1 : 0.9)
+                                .opacity(phase.isIdentity ? 1 : 0.6)
+                        }
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, (proxy.size.width - cardWidth) / 2, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $currentID)
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
+        }
+        .frame(maxHeight: 520)
+    }
+
+    private var dots: some View {
+        HStack(spacing: 7) {
+            ForEach(boxes) { box in
+                Circle()
+                    .fill(.white.opacity(box.id == current?.id ? 1 : 0.3))
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .animation(.default, value: currentID)
+        .accessibilityHidden(true)
+    }
+
+    private var actions: some View {
+        GlassEffectContainer {
+            HStack(spacing: 12) {
+                if origin == .created {
+                    Button("送る", systemImage: "paperplane.fill") { sendingBox = current }
+                        .buttonStyle(.glass)
+                }
+                Menu("その他", systemImage: "ellipsis") {
+                    Button("削除", systemImage: "trash", role: .destructive) { deletingBox = current }
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.glass)
+            }
+            .controlSize(.large)
+        }
+    }
+
+    private var emptyView: some View {
+        ContentUnavailableView {
+            Label("まだ箱がありません", systemImage: "gift")
+        } description: {
+            Text("大切な日に開くメッセージ箱を作って、届けましょう。")
+        } actions: {
+            Button("箱を作る", action: onCreate).buttonStyle(.glassProminent)
+            Button("受け取る", action: onReceive).buttonStyle(.glass)
+        }
+    }
+
+    private func delete(_ box: Box) {
+        Task {
+            do {
+                try await store.delete(box)
+            } catch {
+                errorMessage = userMessage(for: error)
+            }
+        }
+    }
+}
+
+private struct BoxCarouselItem: View {
+    let box: Box
+    let label: String
+    let now: Date
+    let isCurrent: Bool
+    let onOpen: () -> Void
+
+    @State private var isShowingDate = false
+    @State private var refusals = 0
+
+    private var status: BoxCardView.Status {
+        if !box.canOpen(now: now) {
+            return isShowingDate ? .openDate(box.openDate) : .waiting(days: box.remainingDays(now: now, calendar: .current))
+        }
+        return box.openedAt == nil ? .ready : .opened
+    }
+
+    var body: some View {
+        BoxCardView(title: box.title, color: box.color, status: status, label: label, isAnimated: isCurrent)
+            .keyframeAnimator(initialValue: 0.0, trigger: refusals) { view, angle in
+                view.rotationEffect(.degrees(angle))
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(-3, duration: 0.08)
+                    CubicKeyframe(3, duration: 0.12)
+                    CubicKeyframe(-2, duration: 0.12)
+                    CubicKeyframe(0, duration: 0.12)
+                }
+            }
+            .contentShape(.rect(cornerRadius: 34))
+            .onTapGesture { box.canOpen(now: .now) ? onOpen() : refuse() }
+            .onLongPressGesture { if !box.canOpen(now: .now) { refuse() } }
+            .sensoryFeedback(.warning, trigger: refusals)
+            .task(id: refusals) {
+                guard refusals > 0 else { return }
+                withAnimation { isShowingDate = true }
+                try? await Task.sleep(for: .seconds(3))
+                guard !Task.isCancelled else { return }
+                withAnimation { isShowingDate = false }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("box-\(box.title)")
+    }
+
+    private func refuse() {
+        refusals += 1
+    }
+}
+
+extension Color {
+    static let night = Color(hex: 0x0D0D10)
+}
+
+extension Binding where Value == Bool {
+    /// 値があるあいだ true になる
+    init<T: Sendable>(presenting item: Binding<T?>) {
+        self.init(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    }
+}

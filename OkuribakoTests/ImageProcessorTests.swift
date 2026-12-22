@@ -1,0 +1,83 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import Okuribako
+
+struct ImageProcessorTests {
+    @Test func shrinksRotatesAndStripsLocation() async throws {
+        let source = try makePhoto(width: 4000, height: 3000, orientation: 6, latitude: 35.68)
+        #expect(try info(source).hasGPS, "テスト用の写真に位置情報が入っていること")
+
+        let result = try await ImageProcessor.process(source)
+        let full = try info(result.full)
+        let thumb = try info(result.thumb)
+
+        #expect(max(full.width, full.height) <= 1600)
+        #expect(max(thumb.width, thumb.height) == 400)
+        #expect(full.height > full.width, "向きが補正されていること")
+        #expect(!full.hasGPS)
+        #expect(!thumb.hasGPS)
+        #expect(full.orientation == 1)
+        #expect(result.full.count <= 500_000)
+    }
+
+    @Test func keepsFullResolutionWhenItFits() async throws {
+        let source = try makePhoto(width: 3200, height: 2400, noise: false)
+        let full = try info(try await ImageProcessor.process(source).full)
+        #expect(full.width == 1600)
+        #expect(full.height == 1200)
+    }
+
+    @Test func doesNotEnlargeSmallPhotos() async throws {
+        let source = try makePhoto(width: 300, height: 200, noise: false)
+        let full = try info(try await ImageProcessor.process(source).full)
+        #expect(full.width == 300)
+    }
+
+    @Test func rejectsNonImageData() async {
+        await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor.process(Data([0])) }
+    }
+}
+
+private struct ImageInfo {
+    var width: Int, height: Int, orientation: Int, hasGPS: Bool
+}
+
+private func info(_ data: Data) throws -> ImageInfo {
+    let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+    return ImageInfo(
+        width: properties[kCGImagePropertyPixelWidth] as? Int ?? 0,
+        height: properties[kCGImagePropertyPixelHeight] as? Int ?? 0,
+        orientation: properties[kCGImagePropertyOrientation] as? Int ?? 1,
+        hasGPS: properties[kCGImagePropertyGPSDictionary] != nil
+    )
+}
+
+/// 圧縮しにくいノイズ画像（写真より厳しい条件）か、単色の画像を作る
+private func makePhoto(width: Int, height: Int, orientation: Int = 1, latitude: Double? = nil, noise: Bool = true) throws -> Data {
+    let context = try #require(CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+    ))
+    if noise {
+        arc4random_buf(context.data!, width * height * 4)
+    } else {
+        context.setFillColor(CGColor(srgbRed: 0.8, green: 0.2, blue: 0.3, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    }
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+    var properties: [CFString: Any] = [kCGImagePropertyOrientation: orientation, kCGImageDestinationLossyCompressionQuality: 0.9]
+    if let latitude {
+        properties[kCGImagePropertyGPSDictionary] = [
+            kCGImagePropertyGPSLatitude: latitude, kCGImagePropertyGPSLatitudeRef: "N",
+            kCGImagePropertyGPSLongitude: 139.76, kCGImagePropertyGPSLongitudeRef: "E",
+        ] as [CFString: Any]
+    }
+    CGImageDestinationAddImage(destination, try #require(context.makeImage()), properties as CFDictionary)
+    #expect(CGImageDestinationFinalize(destination))
+    return data as Data
+}
