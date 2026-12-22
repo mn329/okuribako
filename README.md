@@ -2,13 +2,13 @@
 
 大切な日に開くメッセージ箱を作って、相手に届けられる iOS アプリです。箱は「開ける日」まで開きません。
 
-| 箱一覧 | 箱を作る | 開封 | 手紙 |
+| 箱一覧 | 箱を作る | 思い出が浮かぶ | 手紙 |
 |---|---|---|---|
-| ![箱一覧](docs/screenshots/list.png) | ![箱を作る](docs/screenshots/create.png) | ![開封](docs/screenshots/open.png) | ![手紙](docs/screenshots/letter.png) |
+| ![箱一覧](docs/screenshots/list.png) | ![箱を作る](docs/screenshots/create.png) | ![思い出が浮かぶ](docs/screenshots/memories.png) | ![手紙](docs/screenshots/letter.png) |
 
-- **作る**：タイトル、メッセージ、写真、開ける日、箱の色を選ぶ
-- **待つ**：一覧に残り日数が出る。早く開けようとすると、箱が揺れて断られる
-- **開ける**：長押しすると、リボンがほどけ、ふたが開き、手紙が飛び出す（RealityKit）
+- **作る**：タイトル、メッセージ、写真、開ける日、箱の色を選ぶ。クリスマスや誕生日など 8 種類のテンプレートから始められる
+- **待つ**：一覧と、ホーム画面・ロック画面のウィジェットに残り日数が出る。早く開けようとすると、箱が揺れて断られる
+- **開ける**：長押しすると、リボンがほどけ、ふたが開き、思い出の写真（6 枚まで）が浮かんでから、手紙が飛び出す（箱は RealityKit）
 - **届ける**：8 桁のコード（Firebase 経由）か、`.okuribako` ファイル（AirDrop など）で送る
 
 ## 必要なもの
@@ -28,6 +28,8 @@ Firebase を設定しなくても動きます。その場合、受け渡しは�
 ```
 DEVELOPMENT_TEAM = あなたの Team ID
 ```
+
+Bundle ID と App Group（`group.com.mn329.okuribako`）は、自分のものに変えてください。App Group は、アプリからウィジェットに残り日数を渡すために使います。
 
 プロジェクトファイルは [XcodeGen](https://github.com/yonaskolb/XcodeGen) で作っています。ファイルを増やしたり `project.yml` を変えたりしたら、`xcodegen generate` を実行してください。
 
@@ -68,6 +70,6 @@ firebase/test-emulator.sh
 
 - ログインは匿名です。どの箱を送ったかは端末の中だけに記録しているので、アプリを消すと、送った箱をサーバーから消せなくなります。
 - 受け取った箱の中身は、開けるときに取りに行きます。相手が開ける前に送り主が箱を削除すると、相手は開けられなくなります。
-- 写真は長辺 1600px 以下の JPEG にし、位置情報などのメタデータを取り除いてから保存・送信します。
+- 写真は長辺 1600px 以下（思い出の写真は 1000px 以下）の JPEG にし、位置情報などのメタデータを取り除いてから保存・送信します。
 
 設計の詳細は [docs/superpowers/specs](docs/superpowers/specs/2026-12-22-okuribako-design.md) にあります。
