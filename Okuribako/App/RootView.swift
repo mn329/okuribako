@@ -10,6 +10,7 @@ struct RootView: View {
     @State private var tab = BoxOrigin.received
     @State private var sheet: SheetKind?
     @State private var notice: String?
+    @State private var newBoxID: Box.ID?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -30,6 +31,9 @@ struct RootView: View {
             }
         }
         .onOpenURL(perform: open)
+        .onChange(of: store.boxes.map(\.id)) { old, new in
+            if let added = new.last, !old.contains(added) { newBoxID = added }
+        }
         .overlay(alignment: .top) { noticeView }
         .task(id: notice) {
             guard notice != nil else { return }
@@ -40,7 +44,7 @@ struct RootView: View {
     }
 
     private func carousel(_ origin: BoxOrigin) -> some View {
-        BoxCarouselView(origin: origin, onCreate: { sheet = .create }, onReceive: { sheet = .receive })
+        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive })
     }
 
     @ViewBuilder

@@ -93,6 +93,60 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
     }
 
+    /// 作った直後に「送る」を押したら、その箱が送られる（「つくった」をまだ開いていなくても）
+    func testNewestBoxIsTheOneToSend() {
+        create("Alpha")
+        app.terminate()
+        app = launchApp()
+        create("Bravo")
+        shoot("newest")
+        assertCurrentBox(is: "Bravo")
+    }
+
+    /// 途中の箱を消したあとも、見えている箱と「送る」の相手がずれない
+    func testSendingAfterDeletingTheMiddleBox() {
+        for title in ["Alpha", "Bravo", "Charlie"] { create(title) }
+        app.swipeRight()
+        assertCurrentBox(is: "Bravo")
+        app.buttons["その他"].firstMatch.tap()
+        app.buttons["削除"].firstMatch.tap()
+        let confirm = app.buttons.matching(identifier: "削除").firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["box-Bravo"].waitForNonExistence(timeout: 5))
+        sleep(1)
+        shoot("after-delete")
+        assertCurrentBox(is: centeredBox(among: ["Alpha", "Charlie"]))
+    }
+
+    private func create(_ name: String) {
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText(name)
+        app.buttons["保存"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        sleep(1)
+    }
+
+    private func centeredBox(among names: [String]) -> String {
+        let middle = app.frame.midX
+        return names.first {
+            let box = app.descendants(matching: .any)["box-\($0)"]
+            return box.exists && box.frame.minX < middle && box.frame.maxX > middle
+        } ?? "なし"
+    }
+
+    /// 真ん中に見えている箱と、「送る」で選ばれる箱が、どちらも `name` であること
+    private func assertCurrentBox(is name: String) {
+        XCTAssertEqual(centeredBox(among: ["Alpha", "Bravo", "Charlie"]), name, "見えている箱")
+        app.buttons["送る"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["「\(name)」を送る"].waitForExistence(timeout: 5), "送る箱")
+        app.buttons["閉じる"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["「\(name)」を送る"].waitForNonExistence(timeout: 5))
+    }
+
     func testBoxWithPhoto() {
         app.buttons["箱を作る"].firstMatch.tap()
         let title = app.textFields["タイトル"]

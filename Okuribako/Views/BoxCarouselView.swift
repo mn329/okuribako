@@ -3,6 +3,8 @@ import SwiftUI
 /// 箱を 1 つずつ大きく見せる一覧。「とどいた」「つくった」の両方で使う
 struct BoxCarouselView: View {
     let origin: BoxOrigin
+    /// いま作った、または届いた箱
+    let newBoxID: Box.ID?
     var onCreate: () -> Void
     var onReceive: () -> Void
 
@@ -33,9 +35,15 @@ struct BoxCarouselView: View {
                 }
             }
         }
-        // 作った箱・届いた箱を、すぐ目の前に出す
+        // 作った箱・届いた箱を、すぐ目の前に出す。このタブを初めて開くときにも効かせる
+        .onChange(of: newBoxID, initial: true) { _, id in
+            if let id, boxes.contains(where: { $0.id == id }) { withAnimation { currentID = id } }
+        }
+        // 消したあとは隣の箱を選び直す。見えている箱と、「送る」「削除」の相手をずらさない
         .onChange(of: boxes.map(\.id)) { old, new in
-            if new.count > old.count, let added = new.last { withAnimation { currentID = added } }
+            guard let removed = old.firstIndex(where: { !new.contains($0) }), !new.isEmpty else { return }
+            if let currentID, new.contains(currentID) { return }
+            currentID = new[min(removed, new.count - 1)]
         }
         .fullScreenCover(item: $openingBox) { OpenBoxView(box: $0) }
         .sheet(item: $sendingBox) { SendBoxView(box: $0) }
