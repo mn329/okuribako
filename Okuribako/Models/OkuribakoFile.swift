@@ -1,0 +1,52 @@
+import Foundation
+
+enum OkuribakoFileError: Error, Equatable {
+    case unreadable, unsupportedVersion
+}
+
+/// `.okuribako` ファイルの中身（JSON）
+struct OkuribakoFile: Codable, Sendable {
+    static let currentSchemaVersion = 1
+
+    var schemaVersion = currentSchemaVersion
+    var id: UUID
+    var title: String
+    var message: String
+    var openDate: Date
+    var color: BoxColor
+    var photoJPEG: Data?
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, title, message, openDate, color
+        case photoJPEG = "photoBase64"
+    }
+
+    init(box: Box, photoJPEG: Data?) {
+        id = box.id
+        title = box.title
+        message = box.message
+        openDate = box.openDate
+        color = box.color
+        self.photoJPEG = photoJPEG
+    }
+
+    func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        return try encoder.encode(self)
+    }
+
+    static func decode(_ data: Data) throws -> OkuribakoFile {
+        struct Header: Decodable { var schemaVersion: Int }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        // 新しい形式は項目が違う可能性があるので、版だけを先に読む
+        guard let header = try? decoder.decode(Header.self, from: data) else { throw OkuribakoFileError.unreadable }
+        guard header.schemaVersion <= currentSchemaVersion else { throw OkuribakoFileError.unsupportedVersion }
+        do {
+            return try decoder.decode(OkuribakoFile.self, from: data)
+        } catch {
+            throw OkuribakoFileError.unreadable
+        }
+    }
+}

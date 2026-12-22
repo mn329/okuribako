@@ -9,10 +9,23 @@
 /* Begin PBXBuildFile section */
 		1BF99DCF110CF2074AA82E5C /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E85D52F255CF7DA386F3E27 /* RootView.swift */; };
 		1FCCDA5410013FF1DA85ABA2 /* OkuribakoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5855C137092A86C5055CB00 /* OkuribakoApp.swift */; };
+		30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */; };
 		32129E5AFECA6F8134FC4FC1 /* BoxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74442E855B2302A458BE0458 /* BoxTests.swift */; };
+		34F3981F4761EC94F88F2C60 /* BoxDelivery.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4952136CB375F1D58F5463B /* BoxDelivery.swift */; };
+		4DA3F12FE4508F0E2F86C265 /* OpenBoxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */; };
+		4EBA61589E8C25064E67E194 /* Box.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3B9025C45FBE3D665DB291 /* Box.swift */; };
+		5735BA9D1B53D5CCE1956BD7 /* ShareCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */; };
+		66E54A5DE87D5E537755C2CB /* BundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7EB97D466C5036C49D282CB /* BundleTests.swift */; };
+		69133703EC2FA5702820AB25 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8EEF684A7C14CA1FE313DB5 /* TestSupport.swift */; };
+		710FE99B7964CD0F2BB68159 /* BoxStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC2468E4973AAC7DE85E9D81 /* BoxStoreTests.swift */; };
+		762A60A997F6250F1DB7355D /* FirebaseBootstrap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44880B58C08E35C9BB40733A /* FirebaseBootstrap.swift */; };
 		818EC6959B9EE52AA1EAD785 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 1544AEB0470B5C7F52EC270C /* FirebaseAuth */; };
+		B8D9F8160A17D3FD8C055687 /* BoxPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12BF7FB60B624A626275802 /* BoxPersistence.swift */; };
 		BAB7D33D9E6FE5B62E90DA4D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F77426D73CDB74D6F427812 /* Assets.xcassets */; };
 		C5A4CC215275B31F5D554147 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 435436A77048ABF37CBC7B6E /* FirebaseFirestore */; };
+		C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */; };
+		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
+		E4899C84E3B46385461FB0BF /* BoxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB89A23940A2229B2E196A0B /* BoxStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -28,11 +41,24 @@
 /* Begin PBXFileReference section */
 		2D75DA59324C41009F3F3338 /* OkuribakoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OkuribakoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F77426D73CDB74D6F427812 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		44880B58C08E35C9BB40733A /* FirebaseBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseBootstrap.swift; sourceTree = "<group>"; };
+		5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenBoxView.swift; sourceTree = "<group>"; };
 		74442E855B2302A458BE0458 /* BoxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTests.swift; sourceTree = "<group>"; };
 		7484F12A225842D037A504CB /* Okuribako.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Okuribako.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoFile.swift; sourceTree = "<group>"; };
+		8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageProcessor.swift; sourceTree = "<group>"; };
 		9E85D52F255CF7DA386F3E27 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A7EB97D466C5036C49D282CB /* BundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleTests.swift; sourceTree = "<group>"; };
+		B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCode.swift; sourceTree = "<group>"; };
+		B12BF7FB60B624A626275802 /* BoxPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxPersistence.swift; sourceTree = "<group>"; };
 		BF41CEB3986086BBFB6441A9 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C5855C137092A86C5055CB00 /* OkuribakoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoApp.swift; sourceTree = "<group>"; };
+		D8EEF684A7C14CA1FE313DB5 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		DB89A23940A2229B2E196A0B /* BoxStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxStore.swift; sourceTree = "<group>"; };
+		E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoFileTests.swift; sourceTree = "<group>"; };
+		EC2468E4973AAC7DE85E9D81 /* BoxStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxStoreTests.swift; sourceTree = "<group>"; };
+		F4952136CB375F1D58F5463B /* BoxDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxDelivery.swift; sourceTree = "<group>"; };
+		FE3B9025C45FBE3D665DB291 /* Box.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Box.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,7 +77,11 @@
 		10186B2613CA525C4F96B5E7 /* OkuribakoTests */ = {
 			isa = PBXGroup;
 			children = (
+				EC2468E4973AAC7DE85E9D81 /* BoxStoreTests.swift */,
 				74442E855B2302A458BE0458 /* BoxTests.swift */,
+				A7EB97D466C5036C49D282CB /* BundleTests.swift */,
+				E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */,
+				D8EEF684A7C14CA1FE313DB5 /* TestSupport.swift */,
 			);
 			path = OkuribakoTests;
 			sourceTree = "<group>";
@@ -74,6 +104,25 @@
 			);
 			sourceTree = "<group>";
 		};
+		600A2B07CCA140314A28BD76 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				F4952136CB375F1D58F5463B /* BoxDelivery.swift */,
+				44880B58C08E35C9BB40733A /* FirebaseBootstrap.swift */,
+				8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */,
+				B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		73A521ECD295045FA5463BBF /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
 		7D1C64739A81FBD255350136 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -86,7 +135,11 @@
 			isa = PBXGroup;
 			children = (
 				EE456AA3178BA8B5EE5748DF /* App */,
+				F73F958DD42CFE3A5E2661D3 /* Models */,
 				7D1C64739A81FBD255350136 /* Resources */,
+				600A2B07CCA140314A28BD76 /* Services */,
+				F8FC65CEF2090058E47BA62B /* Store */,
+				73A521ECD295045FA5463BBF /* Views */,
 			);
 			path = Okuribako;
 			sourceTree = "<group>";
@@ -107,6 +160,24 @@
 				9E85D52F255CF7DA386F3E27 /* RootView.swift */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		F73F958DD42CFE3A5E2661D3 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				FE3B9025C45FBE3D665DB291 /* Box.swift */,
+				7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		F8FC65CEF2090058E47BA62B /* Store */ = {
+			isa = PBXGroup;
+			children = (
+				B12BF7FB60B624A626275802 /* BoxPersistence.swift */,
+				DB89A23940A2229B2E196A0B /* BoxStore.swift */,
+			);
+			path = Store;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -230,8 +301,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				4EBA61589E8C25064E67E194 /* Box.swift in Sources */,
+				34F3981F4761EC94F88F2C60 /* BoxDelivery.swift in Sources */,
+				B8D9F8160A17D3FD8C055687 /* BoxPersistence.swift in Sources */,
+				E4899C84E3B46385461FB0BF /* BoxStore.swift in Sources */,
+				762A60A997F6250F1DB7355D /* FirebaseBootstrap.swift in Sources */,
+				30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */,
 				1FCCDA5410013FF1DA85ABA2 /* OkuribakoApp.swift in Sources */,
+				D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */,
+				4DA3F12FE4508F0E2F86C265 /* OpenBoxView.swift in Sources */,
 				1BF99DCF110CF2074AA82E5C /* RootView.swift in Sources */,
+				5735BA9D1B53D5CCE1956BD7 /* ShareCode.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -239,7 +319,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				710FE99B7964CD0F2BB68159 /* BoxStoreTests.swift in Sources */,
 				32129E5AFECA6F8134FC4FC1 /* BoxTests.swift in Sources */,
+				66E54A5DE87D5E537755C2CB /* BundleTests.swift in Sources */,
+				C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */,
+				69133703EC2FA5702820AB25 /* TestSupport.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

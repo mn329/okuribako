@@ -1,0 +1,91 @@
+import Foundation
+import SwiftUI
+
+enum BoxColor: String, Codable, CaseIterable, Sendable {
+    case red, blue, green, gold, purple
+}
+
+enum BoxOrigin: String, Codable, Sendable {
+    case created, received
+}
+
+struct Box: Identifiable, Codable, Hashable, Sendable {
+    var id = UUID()
+    var title: String
+    /// 受け取った箱で中身が未取得なら空
+    var message: String
+    /// 送り主の端末での「開ける日 0:00」を表す絶対時刻
+    var openDate: Date
+    var color: BoxColor
+    var origin: BoxOrigin
+    var photoFileName: String?
+    var thumbFileName: String?
+    var createdAt: Date
+    var openedAt: Date?
+    var shareCode: String?
+    var isContentFetched = true
+    /// ファイルで受け取った箱の、送り主側での id。重複判定に使う
+    var sourceID: UUID?
+}
+
+extension Box {
+    func canOpen(now: Date) -> Bool {
+        now >= openDate
+    }
+
+    func remainingDays(now: Date, calendar: Calendar) -> Int {
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: now),
+            to: calendar.startOfDay(for: openDate)
+        ).day ?? 0
+        return max(0, days)
+    }
+}
+
+/// 箱の中身。開ける日まで受け取り側に渡さない部分
+struct BoxContent: Sendable, Equatable {
+    var message: String
+    var photoJPEG: Data?
+}
+
+extension BoxColor {
+    var base: Color { Color(hex: palette.base) }
+
+    /// 3×3 の MeshGradient 用
+    var meshColors: [Color] {
+        let p = palette
+        return [p.light, p.light, p.mid, p.base, p.base, p.mid, p.deep, p.deep, p.base].map(Color.init(hex:))
+    }
+
+    var name: String {
+        switch self {
+        case .red: "赤"
+        case .blue: "青"
+        case .green: "緑"
+        case .gold: "金"
+        case .purple: "紫"
+        }
+    }
+
+    private var palette: (light: UInt32, mid: UInt32, deep: UInt32, base: UInt32) {
+        switch self {
+        case .red: (0xFF9A8B, 0xFF4D6D, 0xB5172F, 0xE0344C)
+        case .blue: (0x9FD3FF, 0x4F7DFF, 0x1D3FB0, 0x3567E8)
+        case .green: (0xA8F0C6, 0x2FCF85, 0x0F7A4C, 0x1FAE6B)
+        case .gold: (0xFFF1B0, 0xF5BD3A, 0xB07A12, 0xE2A92A)
+        case .purple: (0xE0C3FF, 0x9B5CFF, 0x4B1FA0, 0x7A3FF0)
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            .sRGB,
+            red: Double(hex >> 16 & 0xFF) / 255,
+            green: Double(hex >> 8 & 0xFF) / 255,
+            blue: Double(hex & 0xFF) / 255
+        )
+    }
+}
