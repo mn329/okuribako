@@ -22,8 +22,8 @@
 
 ## 環境の状態
 - Xcode 26.0.1 / Swift 6.2 / XcodeGen 2.49.1（`/opt/homebrew/bin/xcodegen`）あり
-- iOS 26 シミュレータランタイム：前セッションで `xcodebuild -downloadPlatform iOS` を実行中だった。`xcrun simctl list runtimes` で入ったか確認し、無ければ再実行（約 8GB 必要）
-- ディスク空き：キャッシュ削除後 約 15GB（ランタイム取得で減る）
+- iOS 26 シミュレータ：**導入済み**（iOS 26.0.1 ランタイム、端末「iPhone 17」作成済み）。`-destination 'platform=iOS Simulator,name=iPhone 17'` で使える
+- ディスク空き：約 17GB（ランタイム導入後）
 - GitHub：`gh` は `mn329` でログイン済み。public リポジトリ `okuribako` は**未作成**（初期コミットを push する指示あり）
 - Firebase：**ユーザーがプロジェクト作成・iOS アプリ登録（`com.mn329.okuribako`）・匿名認証有効化・Firestore 作成を行い、`GoogleService-Info.plist` を `~/Downloads` に置く予定**。plist は絶対にコミットしない（.gitignore 済み）。plist が無くてもアプリはファイル経由だけで動くように作る
 
