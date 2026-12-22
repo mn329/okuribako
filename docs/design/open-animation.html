@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>おくりばこ 開封アニメーション試作 v2（リボンがほどけて箱が開く）</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --sf: -apple-system, "SF Pro Text", "Hiragino Sans", sans-serif; --ny: ui-serif, "New York", "Hiragino Mincho ProN", serif;
+          --W: 170px; --H: 128px; --D: 170px; --c1: #e8364f; --c2: #b81d36; --c3: #ff6b81; --rib: #fff4d6; --rib2: #e9cf8e; }
+  body { font-family: var(--sf); background: #cfcfd4; display: flex; gap: 40px; justify-content: center; align-items: flex-start; padding: 36px 20px; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+  .side { width: 380px; font-size: 14px; line-height: 1.7; color: #222; }
+  .side h1 { font-size: 22px; margin-bottom: 10px; }
+  .side ol { padding-left: 20px; } .side li { margin-bottom: 8px; } .side li b { display: block; }
+  .side code { font: 12px ui-monospace, Menlo, monospace; color: #6e6e73; }
+  .side button { margin: 14px 8px 0 0; font: 600 14px var(--sf); padding: 10px 18px; border-radius: 99px; border: 0; background: #000; color: #fff; cursor: pointer; }
+  .side button.sub { background: #fff; color: #000; }
+
+  .phone { width: 340px; height: 714px; border-radius: 54px; overflow: hidden; position: relative; border: 11px solid #1b1b1d; box-shadow: 0 22px 44px rgba(0,0,0,.25);
+           background: radial-gradient(90% 55% at 50% 40%, #2a1a2e 0%, #0d0d10 70%); color: #fff; }
+  .island { position: absolute; top: 10px; left: 50%; width: 96px; height: 28px; margin-left: -48px; background: #000; border-radius: 20px; z-index: 90; }
+  .sb { height: 50px; display: flex; justify-content: space-between; align-items: center; padding: 8px 32px 0; font-size: 14px; font-weight: 600; position: relative; z-index: 80; transition: color .6s; }
+  .title { position: absolute; top: 92px; left: 0; right: 0; text-align: center; transition: opacity .4s; z-index: 5; }
+  .title small { font-size: 11px; font-weight: 700; letter-spacing: .08em; opacity: .7; }
+  .title div { font-family: var(--ny); font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .hint { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); font-size: 13px; font-weight: 600; background: rgba(255,255,255,.14); padding: 9px 16px; border-radius: 99px; box-shadow: inset 0 1px 1px rgba(255,255,255,.35); white-space: nowrap; transition: opacity .3s; z-index: 5; }
+  .haptic { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); font: 600 11px var(--sf); background: rgba(255,255,255,.16); padding: 4px 10px; border-radius: 99px; opacity: 0; transition: opacity .15s; z-index: 85; white-space: nowrap; }
+
+  /* ===== 3D ===== */
+  .scene { position: absolute; left: 0; right: 0; top: 190px; height: 360px; perspective: 900px; perspective-origin: 50% 30%; cursor: pointer; touch-action: none; }
+  .floor { position: absolute; left: 50%; top: 270px; width: 280px; height: 80px; margin-left: -140px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.55), transparent); transition: opacity .6s, transform .6s; }
+  .ringwrap { position: absolute; left: 50%; top: 255px; width: 250px; height: 110px; margin-left: -125px; transform: rotateX(72deg); transform-style: preserve-3d; }
+  .ringwrap svg { width: 250px; height: 250px; margin-top: -70px; }
+  .ringwrap circle { fill: none; stroke-width: 3; }
+  .ringwrap .bg { stroke: rgba(255,255,255,.12); }
+  .ringwrap .fg { stroke: #ffe6a8; stroke-linecap: round; stroke-dasharray: 754; stroke-dashoffset: 754; filter: drop-shadow(0 0 6px #ffd36b); transform: rotate(-90deg); transform-origin: 50% 50%; }
+  .rig { position: absolute; left: 50%; top: 170px; transform-style: preserve-3d; }
+  .box { position: absolute; transform-style: preserve-3d; transform: rotateX(-24deg) rotateY(-34deg); }
+  .box.idle { animation: sway 6s ease-in-out infinite; }
+  @keyframes sway { 0%,100% { transform: rotateX(-24deg) rotateY(-34deg); } 50% { transform: rotateX(-22deg) rotateY(-20deg); } }
+  .f { position: absolute; backface-visibility: visible; }
+  .face { background: linear-gradient(160deg, var(--c3), var(--c1) 45%, var(--c2)); }
+  .face.shade { filter: brightness(.78); }
+  .face::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.18), transparent 40%); }
+  /* body faces: centered at origin, y from -H/2..H/2 */
+  .front  { width: var(--W); height: var(--H); left: calc(var(--W)/-2); top: calc(var(--H)/-2); transform: translateZ(calc(var(--D)/2)); }
+  .back   { width: var(--W); height: var(--H); left: calc(var(--W)/-2); top: calc(var(--H)/-2); transform: rotateY(180deg) translateZ(calc(var(--D)/2)); }
+  .right  { width: var(--D); height: var(--H); left: calc(var(--D)/-2); top: calc(var(--H)/-2); transform: rotateY(90deg) translateZ(calc(var(--W)/2)); }
+  .left   { width: var(--D); height: var(--H); left: calc(var(--D)/-2); top: calc(var(--H)/-2); transform: rotateY(-90deg) translateZ(calc(var(--W)/2)); }
+  .bottom { width: var(--W); height: var(--D); left: calc(var(--W)/-2); top: calc(var(--D)/-2); transform: rotateX(90deg) translateZ(calc(var(--H)/-2)); background: #5a0f1c; }
+  .inside { width: var(--W); height: var(--D); left: calc(var(--W)/-2); top: calc(var(--D)/-2); transform: rotateX(90deg) translateZ(calc(var(--H)/2 - 2px)); background: radial-gradient(closest-side, #fff8dc, #ffd36b 40%, #8a2236 100%); opacity: 0; transition: opacity .5s; }
+  /* vertical ribbon strips on body sides */
+  .vstrip { position: absolute; top: 0; bottom: 0; left: 50%; width: 22px; margin-left: -11px; background: linear-gradient(90deg, var(--rib2), var(--rib) 30%, var(--rib) 70%, var(--rib2)); box-shadow: 0 0 6px rgba(0,0,0,.25); transition: transform .55s cubic-bezier(.5,0,.8,.4), opacity .55s; }
+
+  /* lid: hinge at back-top edge */
+  .lid { position: absolute; transform-style: preserve-3d; transform: translateY(calc(var(--H)/-2)); transition: transform .9s cubic-bezier(.3,1.5,.5,1); }
+  .lid .hinge { position: absolute; transform-style: preserve-3d; transform-origin: 0 0 calc(var(--D)/-2 - 6px); }
+  .ltop { width: calc(var(--W) + 12px); height: calc(var(--D) + 12px); left: calc((var(--W) + 12px)/-2); top: calc((var(--D) + 12px)/-2); transform: rotateX(90deg) translateZ(14px); }
+  .lfront { width: calc(var(--W) + 12px); height: 28px; left: calc((var(--W) + 12px)/-2); top: -14px; transform: translateZ(calc(var(--D)/2 + 6px)); }
+  .lback  { width: calc(var(--W) + 12px); height: 28px; left: calc((var(--W) + 12px)/-2); top: -14px; transform: rotateY(180deg) translateZ(calc(var(--D)/2 + 6px)); }
+  .lright { width: calc(var(--D) + 12px); height: 28px; left: calc((var(--D) + 12px)/-2); top: -14px; transform: rotateY(90deg) translateZ(calc(var(--W)/2 + 6px)); }
+  .lleft  { width: calc(var(--D) + 12px); height: 28px; left: calc((var(--D) + 12px)/-2); top: -14px; transform: rotateY(-90deg) translateZ(calc(var(--W)/2 + 6px)); }
+  .lunder { width: calc(var(--W) + 12px); height: calc(var(--D) + 12px); left: calc((var(--W) + 12px)/-2); top: calc((var(--D) + 12px)/-2); transform: rotateX(90deg) translateZ(-13px); background: #fff3d8; }
+  /* top cross strips (on lid top face) */
+  .hstripA, .hstripB { position: absolute; background: linear-gradient(90deg, var(--rib2), var(--rib) 30%, var(--rib) 70%, var(--rib2)); box-shadow: 0 0 6px rgba(0,0,0,.2); transition: transform .5s cubic-bezier(.6,0,.4,1), opacity .5s; }
+  .hstripA { top: 0; bottom: 0; left: 50%; width: 22px; margin-left: -11px; transform-origin: 50% 50%; }
+  .hstripB { left: 0; right: 0; top: 50%; height: 22px; margin-top: -11px; background: linear-gradient(180deg, var(--rib2), var(--rib) 30%, var(--rib) 70%, var(--rib2)); }
+
+  /* bow — sits on the lid top, stands vertical */
+  .bow { position: absolute; transform-style: preserve-3d; transform: translateY(-14px) rotateY(34deg); }
+  .bow > * { position: absolute; }
+  .loop { width: 64px; height: 42px; top: -46px; border: 11px solid var(--rib); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; box-shadow: 0 2px 6px rgba(0,0,0,.25), inset 0 0 0 1px var(--rib2); transition: transform .55s cubic-bezier(.6,-0.3,.6,1), opacity .5s; }
+  .loop.l { left: -66px; transform-origin: 100% 100%; transform: rotate(-14deg); }
+  .loop.r { left: 2px; transform-origin: 0% 100%; transform: rotate(14deg); }
+  .knot { width: 22px; height: 20px; left: -11px; top: -16px; border-radius: 7px; background: linear-gradient(180deg, var(--rib), var(--rib2)); box-shadow: 0 2px 6px rgba(0,0,0,.3); transition: transform .35s, opacity .3s; }
+  .tail { width: 16px; height: 54px; top: -4px; background: linear-gradient(90deg, var(--rib2), var(--rib)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); transition: transform .7s cubic-bezier(.5,0,.7,.4), opacity .6s; }
+  .tail.l { left: -18px; transform-origin: 50% 0; transform: rotate(24deg); }
+  .tail.r { left: 2px; transform-origin: 50% 0; transform: rotate(-24deg); }
+
+  /* light */
+  .beam { position: absolute; left: 50%; top: -60px; width: 300px; height: 420px; margin-left: -150px; background: radial-gradient(60% 80% at 50% 100%, rgba(255,240,190,.95), rgba(255,210,110,.35) 45%, transparent 75%); opacity: 0; transform: scaleY(.2); transform-origin: 50% 100%; transition: opacity .6s, transform .8s cubic-bezier(.2,.9,.3,1); pointer-events: none; mix-blend-mode: screen; }
+  canvas { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+  .flash { position: absolute; inset: 0; background: #fffaf0; opacity: 0; pointer-events: none; z-index: 45; }
+
+  /* letter (rises out of box) */
+  .rising { position: absolute; left: 50%; top: 330px; width: 120px; height: 150px; margin-left: -60px; border-radius: 10px; background: #fffdf8; box-shadow: 0 10px 30px rgba(255,220,150,.6); opacity: 0; transform: translateY(40px) scale(.6); transition: transform 1s cubic-bezier(.2,.9,.25,1), opacity .4s; z-index: 30; display: flex; align-items: center; justify-content: center; }
+  .rising::before { content: ""; width: 70%; height: 4px; background: #e8dcc5; border-radius: 4px; box-shadow: 0 12px 0 #e8dcc5, 0 24px 0 #e8dcc5, 0 -12px 0 #e8dcc5; }
+
+  .letter { position: absolute; inset: 0; color: #1c1c1e; pointer-events: none; z-index: 50; perspective: 1000px; }
+  .lbg { position: absolute; inset: 0; background: #f4efe6; opacity: 0; transition: opacity .8s ease; }
+  .scene { transition: opacity .6s, transform .8s cubic-bezier(.3,0,.2,1); }
+  .title { z-index: 5; }
+  .paper { position: absolute; left: 16px; right: 16px; top: 104px; bottom: 34px; border-radius: 38px; background: #fffdf8; box-shadow: 0 24px 48px rgba(0,0,0,.18); padding: 20px; transform-origin: 50% 50%;
+           translate: 0 -40px; scale: .2; transform: rotateX(70deg); opacity: 0; transition: box-shadow 1s; will-change: translate, scale, transform; }
+  /* 位置・大きさ・傾きを別々のカーブで動かし、途中で速度が途切れないようにする */
+  @keyframes flyY { 0% { translate: 0 -40px; animation-timing-function: cubic-bezier(.25,.6,.45,1); }
+                    38% { translate: 0 -175px; animation-timing-function: cubic-bezier(.45,0,.25,1); }
+                    100% { translate: 0 0; } }
+  @keyframes flyS { 0% { scale: .2; } 100% { scale: 1; } }
+  @keyframes flyR { 0% { transform: rotateX(70deg); animation-timing-function: cubic-bezier(.3,.7,.4,1); }
+                    38% { transform: rotateX(-5deg); animation-timing-function: cubic-bezier(.4,0,.2,1); }
+                    100% { transform: rotateX(0deg); } }
+  @keyframes flyO { 0% { opacity: 0; } 100% { opacity: 1; } }
+  .paper .ph { height: 210px; border-radius: 26px; display: flex; align-items: center; justify-content: center; background: linear-gradient(160deg, var(--c3), var(--c1) 50%, var(--c2)); filter: blur(14px); transform: scale(1.06); transition: filter 1s ease, transform 1.2s ease; }
+  .paper .ph svg { width: 76px; height: 76px; fill: #fff; }
+  .paper small { display: block; font-size: 12px; color: #8e8e93; margin: 18px 0 4px; }
+  .paper h4 { font-family: var(--ny); font-size: 28px; font-weight: 700; }
+  .paper p { font-family: var(--ny); font-size: 17px; line-height: 1.85; margin-top: 10px; color: #2c2c2e; }
+  .ln { display: block; opacity: 0; transform: translateY(8px); filter: blur(4px); transition: opacity .7s, transform .7s, filter .7s; }
+  .tb { position: absolute; top: 56px; left: 16px; right: 16px; display: flex; justify-content: space-between; opacity: 0; transition: opacity .6s .2s; }
+  .btn { width: 42px; height: 42px; border-radius: 99px; display: flex; align-items: center; justify-content: center; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.45)); border: .5px solid #fff; box-shadow: 0 6px 16px rgba(0,0,0,.1), inset 0 1.5px 1px #fff; cursor: pointer; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* ===== states ===== */
+  .s-untie .loop.l { transform: rotate(-80deg) scale(.15, .5) translateX(-20px); opacity: 0; }
+  .s-untie .loop.r { transform: rotate(80deg) scale(.15, .5) translateX(20px); opacity: 0; }
+  .s-untie .knot { transform: scale(.2); opacity: 0; }
+  .s-untie .tail.l { transform: rotate(70deg) translateY(30px); opacity: 0; }
+  .s-untie .tail.r { transform: rotate(-70deg) translateY(30px); opacity: 0; }
+  .s-slip .hstripA { transform: scaleY(0); opacity: 0; }
+  .s-slip .hstripB { transform: scaleX(0); opacity: 0; }
+  .s-slip .lid .vstrip { transform: translateY(40px); opacity: 0; }
+  .s-slip .body .vstrip { transform: translateY(160px); opacity: 0; }
+  .s-lift .lid { transform: translateY(calc(var(--H)/-2 - 34px)); }
+  .s-hinge .lid .hinge { transform: rotateX(118deg); transition: transform .8s cubic-bezier(.25,1.3,.5,1); }
+  .s-hinge .inside { opacity: 1; }
+  .s-hinge .beam { opacity: 1; transform: scaleY(1); }
+  .s-rise .paper { animation: flyY var(--fly) both, flyS var(--fly) cubic-bezier(.55,0,.15,1) both, flyR var(--fly) both, flyO calc(var(--fly) * .15) ease-out both; }
+  .s-pop .paper { box-shadow: 0 40px 80px rgba(0,0,0,.3); }
+  .phone { --fly: 1.8s; }
+  .s-pop .scene { opacity: 0; transform: translateY(60px) scale(.85); }
+  .s-pop .title { opacity: 0; }
+  .s-pop .lbg { opacity: 1; }
+  .s-rise .title, .s-untie .hint { opacity: 0; }
+  .s-read .letter { pointer-events: auto; }
+  .s-read .paper { box-shadow: 0 24px 48px rgba(0,0,0,.12); }
+  .s-pop .paper .ph { filter: none; transform: none; transition-delay: .8s; }
+  .s-pop .ln { opacity: 1; transform: none; filter: none; }
+  .s-read .tb { opacity: 1; }
+  .s-read .sb { color: #000; }
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="island"></div>
+  <div class="sb"><span>9:41</span><span>▮▮▮</span></div>
+  <div class="haptic" id="haptic">振動</div>
+  <div class="title"><small>とどいた箱</small><div>サンプルの箱</div></div>
+
+  <div class="scene" id="scene">
+    <div class="floor"></div>
+    <div class="ringwrap"><svg viewBox="0 0 250 250"><circle class="bg" cx="125" cy="125" r="120"/><circle class="fg" id="ringfg" cx="125" cy="125" r="120"/></svg></div>
+    <div class="rig" id="rig">
+      <div class="beam" id="beam"></div>
+      <div class="box idle" id="box">
+        <div class="body" style="transform-style:preserve-3d">
+          <div class="f bottom"></div>
+          <div class="f inside"></div>
+          <div class="f face back shade"><div class="vstrip"></div></div>
+          <div class="f face left shade"><div class="vstrip"></div></div>
+          <div class="f face right"><div class="vstrip"></div></div>
+          <div class="f face front"><div class="vstrip"></div></div>
+        </div>
+        <div class="lid"><div class="hinge">
+          <div class="f lunder"></div>
+          <div class="f face lback shade"><div class="vstrip"></div></div>
+          <div class="f face lleft shade"><div class="vstrip"></div></div>
+          <div class="f face lright"><div class="vstrip"></div></div>
+          <div class="f face lfront"><div class="vstrip"></div></div>
+          <div class="f face ltop"><div class="hstripA"></div><div class="hstripB"></div></div>
+          <div class="bow" style="transform: translateY(-14px)">
+            <div class="tail l"></div><div class="tail r"></div>
+            <div class="loop l"></div><div class="loop r"></div>
+            <div class="knot"></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="hint" id="hint">長押しで開ける</div>
+  <canvas id="fx" width="636" height="1384"></canvas>
+  <div class="flash" id="flash"></div>
+
+  <div class="letter">
+    <div class="lbg"></div>
+    <div class="tb">
+      <div class="btn" id="close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="#000" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+      <div class="btn"><svg viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div>
+    </div>
+    <div class="paper">
+      <div class="ph"><svg viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 3.8 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h7V7h2v5h7a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1ZM9 7a1.2 1.2 0 1 1 2-.9V7H9Zm4 0v-.9A1.2 1.2 0 1 1 15 7h-2ZM4 13.5V20a1 1 0 0 0 1 1h6v-7.5H4Zm9 7.5h6a1 1 0 0 0 1-1v-6.5h-7V21Z"/></svg></div>
+      <small class="ln" data-d="0">12月22日にひらいた箱</small>
+      <h4 class="ln" data-d="1">サンプルの箱</h4>
+      <p><span class="ln" data-d="2">開けてくれてありがとう。</span><span class="ln" data-d="3">大切な日に、こんなふうに</span><span class="ln" data-d="4">メッセージが届きます。</span></p>
+    </div>
+  </div>
+</div>
+
+<div class="side">
+  <h1>開封アニメーション試作 v2<br>リボンがほどけて、箱が開く</h1>
+  <p>左の箱を<b>長押し</b>（約1.2秒）してください。途中で離すと元に戻ります。</p>
+  <ol style="margin-top:12px">
+    <li><b>① ためる（長押し 1.2秒）</b>床の光の輪が満ちていき、箱がだんだん震える。ふたのすき間から光が漏れる。25・50・75%で軽い振動。</li>
+    <li><b>② リボンがほどける（0.5秒）</b>結び目がゆるみ、蝶結びの輪がしぼんで消え、垂れていた端がはらりと落ちる。振動「カチッ」。</li>
+    <li><b>③ リボンが滑り落ちる（0.5秒）</b>ふたの上の十字のリボンが縮み、側面のリボンがするっと下へ抜け落ちる。</li>
+    <li><b>④ ふたが開く（0.9秒）</b>ふたが少し浮いてから、奥を支点にぱかっと開く。中から光の柱が立ち、金の粒が舞う。成功の振動。</li>
+    <li><b>⑤ メッセージが飛び出す</b>光の中から小さなカードがせり上がり、くるっと正面を向いて<b>手前に飛び出してくる</b>（一度も止まらず、減速しながらすっと止まる）。箱は奥へ沈んで消え、背景は生成りに。着地で軽い振動。</li>
+    <li><b>⑥ 読む</b>カードが画面いっぱいに止まると、写真のピントが合い、メッセージが1行ずつ浮かぶ。</li>
+  </ol>
+  <p style="margin-top:8px;font-size:13px;color:#555">実装は RealityKit（iOS 26 標準の3Dフレームワーク）で、箱・ふた・リボンをコードで立体的に組み、光の反射や影も付けます。外部の3D素材は使いません。粒子は RealityKit の ParticleEmitterComponent、振動は .sensoryFeedback を使います。</p>
+  <button id="reset">もう一度</button><button class="sub" id="slow">スロー再生</button>
+</div>
+
+<script>
+const phone = document.getElementById('phone'), scene = document.getElementById('scene'), box = document.getElementById('box'), rig = document.getElementById('rig');
+const ring = document.getElementById('ringfg'), hint = document.getElementById('hint'), hap = document.getElementById('haptic');
+const cv = document.getElementById('fx'), ctx = cv.getContext('2d'), flash = document.getElementById('flash');
+const HOLD = 1200; let start = 0, raf = 0, holding = false, opened = false, ticks = 0, speed = 1;
+const wait = ms => new Promise(r => setTimeout(r, ms * speed));
+function buzz(t) { hap.textContent = t; hap.style.opacity = 1; setTimeout(() => hap.style.opacity = 0, 260); if (navigator.vibrate) navigator.vibrate(15); }
+
+function frame(now) {
+  const p = Math.min((now - start) / HOLD, 1);
+  ring.style.strokeDashoffset = 754 * (1 - p);
+  const amp = p * p * 3.2;
+  rig.style.transform = `translate(${(Math.random() - .5) * amp * 2}px, ${(Math.random() - .5) * amp}px) rotateZ(${(Math.random() - .5) * amp * .7}deg)`;
+  document.querySelector('.inside').style.opacity = p * .6;
+  const t = Math.floor(p * 4); if (t > ticks && t < 4) { ticks = t; buzz('振動 ' + t * 25 + '%'); }
+  if (p >= 1) { run(); return; }
+  raf = requestAnimationFrame(frame);
+}
+scene.addEventListener('pointerdown', e => { if (opened) return; e.preventDefault(); holding = true; box.classList.remove('idle'); start = performance.now(); ticks = 0; hint.textContent = 'そのまま…'; raf = requestAnimationFrame(frame); });
+function release() { if (!holding || opened) return; holding = false; cancelAnimationFrame(raf); rig.style.transform = ''; box.classList.add('idle');
+  ring.style.transition = 'stroke-dashoffset .4s'; ring.style.strokeDashoffset = 754; setTimeout(() => ring.style.transition = '', 400);
+  document.querySelector('.inside').style.opacity = ''; hint.textContent = '長押しで開ける'; }
+window.addEventListener('pointerup', release); scene.addEventListener('pointerleave', release);
+
+async function run() {
+  opened = true; holding = false; rig.style.transform = ''; ring.style.transition = 'opacity .4s'; ring.style.opacity = 0;
+  box.style.transform = 'rotateX(-24deg) rotateY(-28deg)';
+  setSpeedVars();
+  phone.classList.add('s-untie'); buzz('カチッ（ほどける）');
+  await wait(450);
+  phone.classList.add('s-slip');
+  await wait(500);
+  phone.classList.add('s-lift');
+  await wait(260);
+  phone.classList.add('s-hinge'); buzz('成功の振動'); burst();
+  await wait(650);
+  phone.style.setProperty('--fly', 1.8 * speed + 's');
+  phone.classList.add('s-rise');
+  await wait(700);
+  phone.classList.add('s-pop'); stagger();
+  await wait(700);
+  buzz('ふわっ（届く）');
+  await wait(400);
+  phone.classList.add('s-read');
+}
+function setSpeedVars() { document.querySelectorAll('.phone *').forEach(el => { if (speed !== 1) el.style.transitionDuration = ''; }); phone.style.setProperty('--spd', speed); if (speed !== 1) slowAll(); }
+function slowAll() { document.querySelectorAll('.loop,.knot,.tail,.hstripA,.hstripB,.vstrip,.lid,.hinge,.beam,.lbg,.scene,.paper,.ph,.ln,.inside').forEach(el => { const d = getComputedStyle(el).transitionDuration.split(',').map(s => parseFloat(s) * speed + 's').join(','); el.style.transitionDuration = d; }); }
+
+let parts = [];
+function burst() {
+  const cols = ['#ffd60a', '#fff2b3', '#ffffff', '#ff8fa3', '#f5c542'];
+  const cx = cv.width / 2, cy = 2 * 345;
+  for (let i = 0; i < 120; i++) {
+    const a = -Math.PI / 2 + (Math.random() - .5) * 1.6, s = 8 + Math.random() * 16;
+    parts.push({ x: cx + (Math.random() - .5) * 120, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 6, vr: (Math.random() - .5) * .3, w: 5 + Math.random() * 8, h: 9 + Math.random() * 9, c: cols[i % cols.length], life: 1, star: Math.random() < .4 });
+  }
+  requestAnimationFrame(tick);
+}
+function tick() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => { p.x += p.vx / speed; p.y += p.vy / speed; p.vx *= .985; p.vy = p.vy * .985 + .38 / speed; p.r += p.vr / speed; p.life -= .008 / speed;
+    ctx.save(); ctx.globalAlpha = Math.max(p.life, 0); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+    if (p.star) { ctx.beginPath(); for (let k = 0; k < 4; k++) { ctx.rotate(Math.PI / 2); ctx.lineTo(0, -p.w); ctx.lineTo(p.w * .25, -p.w * .25); } ctx.fill(); } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    ctx.restore(); });
+  parts = parts.filter(p => p.life > 0 && p.y < cv.height + 40);
+  if (parts.length) requestAnimationFrame(tick);
+}
+function stagger() { document.querySelectorAll('.ln').forEach(el => el.style.transitionDelay = (1.0 + el.dataset.d * 0.28) * speed + 's'); }
+function reset() {
+  opened = false; parts = []; ctx.clearRect(0, 0, cv.width, cv.height);
+  document.querySelectorAll('.phone *').forEach(el => { el.style.transitionDuration = ''; el.style.transitionDelay = ''; });
+  phone.className = 'phone'; box.style.transform = ''; box.classList.add('idle'); ring.style.opacity = 1; ring.style.strokeDashoffset = 754;
+  document.querySelector('.inside').style.opacity = ''; flash.style.opacity = 0; hint.textContent = '長押しで開ける';
+}
+document.getElementById('reset').onclick = () => { speed = 1; reset(); };
+document.getElementById('close').onclick = () => { speed = 1; reset(); };
+document.getElementById('slow').onclick = () => { reset(); speed = 3; setTimeout(() => { hint.textContent = 'スロー：長押しで開ける'; }, 50); };
+</script>
+</body>
+</html>

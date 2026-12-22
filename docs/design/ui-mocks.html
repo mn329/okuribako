@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>おくりばこ UIモック — SwiftUI / iOS 26 ネイティブ 3案</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --sf: -apple-system, "SF Pro Text", "Hiragino Sans", sans-serif; --ny: ui-serif, "New York", "Hiragino Mincho ProN", serif; --rd: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", sans-serif; }
+  body { font-family: var(--sf); background: #cfcfd4; color: #000; padding: 40px 20px 80px; -webkit-font-smoothing: antialiased; }
+  h1 { text-align: center; font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .lead { text-align: center; color: #555; margin: 8px auto 36px; max-width: 760px; line-height: 1.6; font-size: 14px; }
+  section.plan { max-width: 1180px; margin: 0 auto 56px; background: #fff; border-radius: 28px; padding: 28px 24px 32px; }
+  .ph { display: flex; gap: 16px; align-items: baseline; }
+  .num { font-size: 46px; font-weight: 800; line-height: 1; }
+  .ph h2 { font-size: 22px; font-weight: 700; }
+  .ph p { color: #666; font-size: 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 24px; color: #555; font-size: 13px; margin: 12px 0 22px; }
+  .meta b { color: #000; margin-right: 6px; }
+  .phones { display: flex; gap: 26px; justify-content: center; flex-wrap: wrap; }
+  .pw { width: 300px; }
+  .api { font: 11px/1.6 ui-monospace, Menlo, monospace; color: #6e6e73; margin-top: 10px; }
+  .cap { font-size: 13px; color: #333; margin-top: 10px; font-weight: 600; text-align: center; }
+  .phone { width: 300px; height: 630px; border-radius: 48px; overflow: hidden; position: relative; border: 10px solid #1b1b1d; box-shadow: 0 22px 44px rgba(0,0,0,.2); }
+  .island { position: absolute; top: 9px; left: 50%; width: 84px; height: 24px; margin-left: -42px; background: #000; border-radius: 20px; z-index: 60; }
+  .home { position: absolute; bottom: 7px; left: 50%; width: 108px; height: 4px; margin-left: -54px; border-radius: 4px; background: #000; z-index: 60; }
+  .dark .home { background: #fff; }
+  .sb { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 6px 28px 0; font-size: 13px; font-weight: 600; position: relative; z-index: 30; }
+  .dark .sb { color: #fff; }
+
+  /* Liquid Glass */
+  .g { background: linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.40)); backdrop-filter: blur(14px) saturate(200%); -webkit-backdrop-filter: blur(14px) saturate(200%); border: .5px solid rgba(255,255,255,.9); box-shadow: 0 6px 16px rgba(0,0,0,.10), inset 0 1.5px 1px rgba(255,255,255,1), inset 0 -1px 1px rgba(0,0,0,.04); }
+  .gd { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.06)); backdrop-filter: blur(16px) saturate(190%); -webkit-backdrop-filter: blur(16px) saturate(190%); border: .5px solid rgba(255,255,255,.25); box-shadow: 0 6px 16px rgba(0,0,0,.3), inset 0 1.5px 1px rgba(255,255,255,.3); color: #fff; }
+  .tb { position: absolute; top: 50px; left: 14px; right: 14px; display: flex; justify-content: space-between; align-items: center; z-index: 40; }
+  .btn { width: 40px; height: 40px; border-radius: 99px; display: flex; align-items: center; justify-content: center; }
+  .btn svg { width: 18px; height: 18px; }
+  .tint { color: #fff; box-shadow: inset 0 1.5px 1px rgba(255,255,255,.45), 0 4px 12px rgba(0,0,0,.18); }
+  .edge { position: absolute; top: 0; left: 0; right: 0; height: 104px; z-index: 35; pointer-events: none; background: linear-gradient(180deg, var(--e) 45%, transparent); }
+  .lt { font-size: 32px; font-weight: 800; letter-spacing: -.02em; padding: 52px 20px 8px; }
+  .toast { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); white-space: nowrap; border-radius: 99px; padding: 11px 18px; font-size: 13px; font-weight: 600; display: flex; gap: 6px; align-items: center; z-index: 45; }
+  .toast svg { width: 14px; height: 14px; }
+  .shake { animation: shake .5s ease-in-out infinite alternate; }
+  @keyframes shake { 0%{transform:rotate(0)} 25%{transform:rotate(-3deg)} 50%{transform:rotate(3deg)} 75%{transform:rotate(-2deg)} 100%{transform:rotate(0)} }
+
+  /* mesh-ish gradients (MeshGradient 代替) */
+  .m-red   { background: radial-gradient(60% 50% at 20% 15%, #ff9a8b, transparent 70%), radial-gradient(60% 60% at 90% 40%, #ff4d6d, transparent 70%), radial-gradient(70% 60% at 30% 100%, #b5172f, transparent 70%), #e0344c; }
+  .m-blue  { background: radial-gradient(60% 50% at 20% 15%, #9fd3ff, transparent 70%), radial-gradient(60% 60% at 90% 40%, #4f7dff, transparent 70%), radial-gradient(70% 60% at 30% 100%, #1d3fb0, transparent 70%), #3567e8; }
+  .m-green { background: radial-gradient(60% 50% at 20% 15%, #a8f0c6, transparent 70%), radial-gradient(60% 60% at 90% 40%, #2fcf85, transparent 70%), radial-gradient(70% 60% at 30% 100%, #0f7a4c, transparent 70%), #1fae6b; }
+  .m-gold  { background: radial-gradient(60% 50% at 20% 15%, #fff1b0, transparent 70%), radial-gradient(60% 60% at 90% 40%, #f5bd3a, transparent 70%), radial-gradient(70% 60% at 30% 100%, #b07a12, transparent 70%), #e2a92a; }
+  .m-purple{ background: radial-gradient(60% 50% at 20% 15%, #e0c3ff, transparent 70%), radial-gradient(60% 60% at 90% 40%, #9b5cff, transparent 70%), radial-gradient(70% 60% at 30% 100%, #4b1fa0, transparent 70%), #7a3ff0; }
+  svg.gift { fill: currentColor; }
+
+  /* ====== 案1 リスト ====== */
+  .p1 { background: #f2f2f7; --e: rgba(242,242,247,.96); }
+  .p1 .sec { font-size: 13px; color: #6e6e73; margin: 14px 36px 6px; }
+  .p1 .list { margin: 0 16px; background: #fff; border-radius: 26px; overflow: hidden; }
+  .p1 .rw { display: flex; align-items: center; gap: 12px; padding: 11px 16px; position: relative; }
+  .p1 .rw + .rw::before { content: ""; position: absolute; top: 0; left: 68px; right: 0; border-top: .5px solid #e3e3e8; }
+  .p1 .ic { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+  .p1 .ic svg { width: 22px; height: 22px; }
+  .p1 .tx { flex: 1; min-width: 0; }
+  .p1 .tx div { font-size: 16px; font-weight: 500; }
+  .p1 .tx span { font-size: 13px; color: #8e8e93; }
+  .p1 .tr { font-size: 15px; color: #8e8e93; font-variant-numeric: tabular-nums; }
+  .p1 .tr.open { color: #fff; background: #34c759; font-size: 13px; font-weight: 700; padding: 5px 11px; border-radius: 99px; }
+  .p1 .form .list { margin-bottom: 18px; }
+  .p1 .fr { padding: 12px 16px; font-size: 16px; position: relative; display: flex; justify-content: space-between; align-items: center; }
+  .p1 .fr + .fr::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid #e3e3e8; }
+  .p1 .fr .pv { background: #eeeef0; border-radius: 8px; padding: 5px 10px; font-size: 15px; }
+  .p1 .fr .bl { color: #007aff; }
+  .cl { display: flex; gap: 12px; padding: 14px 16px; }
+  .cl div { width: 32px; height: 32px; border-radius: 50%; }
+  .cl .sel { box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #007aff; }
+  .sheet { position: absolute; left: 7px; right: 7px; top: 54px; bottom: 7px; border-radius: 38px; z-index: 20; overflow: hidden; }
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.22); z-index: 15; }
+  .grab { width: 36px; height: 5px; border-radius: 5px; background: rgba(120,120,128,.4); margin: 7px auto 0; }
+  .sh { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px 12px; font-size: 16px; font-weight: 700; }
+
+  /* ====== 案2 カルーセル ====== */
+  .p2 { background: #0d0d10; color: #fff; --e: rgba(13,13,16,.96); }
+  .p2 .lt { font-family: var(--ny); font-weight: 700; }
+  .p2 .sub { padding: 0 20px 14px; font-size: 13px; color: rgba(255,255,255,.55); }
+  .p2 .rail { position: relative; height: 380px; }
+  .p2 .big { position: absolute; top: 0; width: 220px; height: 360px; border-radius: 34px; padding: 20px; overflow: hidden; color: #fff; }
+  .p2 .big .sym { width: 90px; height: 90px; margin: 34px auto 18px; display: block; filter: drop-shadow(0 10px 20px rgba(0,0,0,.3)); }
+  .p2 .big .t { font-family: var(--ny); font-size: 22px; font-weight: 700; text-align: center; }
+  .p2 .big .d { text-align: center; margin-top: 18px; }
+  .p2 .big .d b { font-size: 54px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+  .p2 .big .d span { display: block; font-size: 13px; opacity: .85; margin-top: 4px; }
+  .p2 .big .who { font-size: 11px; font-weight: 700; letter-spacing: .06em; opacity: .75; }
+  .p2 .dots { display: flex; justify-content: center; gap: 7px; }
+  .p2 .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.3); }
+  .p2 .dots i.on { background: #fff; }
+  .p2 .bt { position: absolute; bottom: 26px; left: 14px; right: 14px; display: flex; justify-content: space-between; z-index: 40; }
+  .p2 .bt .pill { border-radius: 99px; padding: 0 18px; height: 50px; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .p2 .bt .pill svg { width: 18px; height: 18px; }
+  .ring { width: 74px; height: 74px; border-radius: 50%; margin: 0 auto; position: relative; }
+  .p2.letter { background: #f4efe6; color: #1c1c1e; }
+  .p2 .paper { position: absolute; left: 14px; right: 14px; top: 104px; bottom: 30px; border-radius: 34px; background: #fffdf8; box-shadow: 0 20px 40px rgba(0,0,0,.12); padding: 18px; }
+  .p2 .paper .phb { height: 190px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .p2 .paper .phb svg { width: 70px; height: 70px; }
+  .p2 .paper small { display: block; font-size: 12px; color: #8e8e93; margin: 16px 0 4px; }
+  .p2 .paper h4 { font-family: var(--ny); font-size: 26px; font-weight: 700; }
+  .p2 .paper p { font-family: var(--ny); font-size: 16px; line-height: 1.85; margin-top: 10px; color: #2c2c2e; }
+
+  /* ====== 案3 コレクション ====== */
+  .p3 { background: #fbf7f2; font-family: var(--rd); --e: rgba(251,247,242,.96); }
+  .p3 .lt { font-family: var(--rd); }
+  .p3 .sec { font-size: 15px; font-weight: 700; margin: 6px 22px 12px; display: flex; justify-content: space-between; }
+  .p3 .sec span { color: #8e8e93; font-weight: 500; font-size: 13px; }
+  .p3 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 8px; padding: 0 14px 14px; }
+  .p3 .it { text-align: center; }
+  .p3 .orb { width: 76px; height: 76px; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; color: #fff; position: relative; box-shadow: 0 8px 18px -6px rgba(0,0,0,.35), inset 0 2px 2px rgba(255,255,255,.55), inset 0 -4px 8px rgba(0,0,0,.15); }
+  .p3 .orb svg { width: 36px; height: 36px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.2)); }
+  .p3 .orb.lock { filter: saturate(.35) brightness(1.05); opacity: .8; }
+  .p3 .orb .lk { position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; color: #6e6e73; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .p3 .orb .lk svg { width: 13px; height: 13px; filter: none; }
+  .p3 .it b { display: block; font-size: 13px; font-weight: 700; }
+  .p3 .it span { font-size: 12px; color: #8e8e93; font-variant-numeric: tabular-nums; }
+  .p3 .it span.ok { color: #34a853; font-weight: 700; }
+  .p3 .tabs { position: absolute; bottom: 24px; left: 14px; right: 14px; display: flex; gap: 10px; z-index: 40; }
+  .p3 .tabs .bar { flex: 1; display: flex; border-radius: 99px; padding: 4px; }
+  .p3 .tabs .bar div { flex: 1; text-align: center; padding: 7px 4px 5px; border-radius: 99px; font-size: 10px; font-weight: 700; color: #3c3c43; }
+  .p3 .tabs .bar div svg { width: 19px; height: 19px; display: block; margin: 0 auto 1px; }
+  .p3 .tabs .bar .on { background: rgba(0,0,0,.06); color: #ff6b3d; }
+  .p3 .stage { position: absolute; left: 0; right: 0; top: 96px; height: 270px; display: flex; align-items: flex-end; justify-content: center; }
+  .p3 .pedestal { position: absolute; bottom: 4px; width: 170px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.18), transparent); }
+  .p3 .bigorb { width: 150px; height: 150px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; position: relative; margin-bottom: 20px; box-shadow: 0 18px 30px -10px rgba(0,0,0,.4), inset 0 3px 3px rgba(255,255,255,.55), inset 0 -8px 14px rgba(0,0,0,.15); }
+  .p3 .bigorb svg { width: 74px; height: 74px; }
+  .p3 .conf i { position: absolute; width: 8px; height: 13px; border-radius: 3px; }
+  .p3 .detent { position: absolute; left: 7px; right: 7px; bottom: 7px; top: 330px; border-radius: 38px; background: #fff; box-shadow: 0 -6px 30px rgba(0,0,0,.12); padding: 0 18px; z-index: 20; }
+  .p3 .detent .phb { height: 120px; border-radius: 22px; margin-top: 12px; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .p3 .detent h4 { font-size: 21px; font-weight: 800; margin: 12px 0 6px; }
+  .p3 .detent p { font-size: 15px; line-height: 1.7; color: #3a3a3c; }
+  .p3 .cl .sel { box-shadow: 0 0 0 2.5px #fff, 0 0 0 5px #ff6b3d; }
+  .p3 .step { display: flex; justify-content: center; gap: 6px; margin: 2px 0 14px; }
+  .p3 .step i { width: 22px; height: 5px; border-radius: 5px; background: #e5e0d9; }
+  .p3 .step i.on { background: #ff6b3d; }
+  .tab26 { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); width: 210px; display: flex; border-radius: 99px; padding: 4px; z-index: 40; }
+  .tab26 div { flex: 1; text-align: center; padding: 7px 4px 5px; border-radius: 99px; font-size: 10px; font-weight: 700; color: #3c3c43; }
+  .tab26.gd div { color: rgba(255,255,255,.75); }
+  .tab26 div svg { width: 20px; height: 20px; display: block; margin: 0 auto 1px; }
+  .tab26 .on { background: rgba(0,0,0,.07); color: var(--tc, #007aff) !important; }
+  .tab26.gd .on { background: rgba(255,255,255,.16); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="gift" viewBox="0 0 24 24"><path d="M20 7h-2.2A3 3 0 0 0 12 3.8 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3a1 1 0 0 0 1 1h7V7h2v5h7a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1ZM9 7a1.2 1.2 0 1 1 2-.9V7H9Zm4 0v-.9A1.2 1.2 0 1 1 15 7h-2ZM4 13.5V20a1 1 0 0 0 1 1h6v-7.5H4Zm9 7.5h6a1 1 0 0 0 1-1v-6.5h-7V21Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="in" viewBox="0 0 24 24"><path d="M12 3v11m0 0-4-4m4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V3m0 0L8 7m4-4 4 4M7 10H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></symbol>
+  <symbol id="lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1Zm2 0h6V7a3 3 0 0 0-6 0v3Z"/></symbol>
+  <symbol id="tray" viewBox="0 0 24 24"><path d="M4 13l2.2-7.2A1 1 0 0 1 7.2 5h9.6a1 1 0 0 1 1 .8L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5Zm2 0h3.5a2.5 2.5 0 0 0 5 0H18l-1.8-6H7.8L6 13Z"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M3 11.5 20.5 4 13 21l-2.2-7.8L3 11.5Zm4.6-.2 4.7 1.4 1.4 4.7 4.2-10.3-10.3 4.2Z"/></symbol>
+  <symbol id="photo" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Zm1 12h14l-4.5-6-3.5 4.5-2.5-3L5 17Zm3-7.5A1.5 1.5 0 1 0 8 6.5a1.5 1.5 0 0 0 0 3Z"/></symbol>
+</svg>
+
+<h1>おくりばこ UIモック — SwiftUI / iOS 26 ネイティブ版</h1>
+<p class="lead">これまでの案は全部やめて、SwiftUI と iOS 26 の標準部品から作り直しました。3案の違いは「箱一覧の形」「開け方」「書体」です。書体は3案ともiPhone標準のフォントで、SF Pro・New York・SF Pro Rounded のどれかを使います。各画面の下に、使うSwiftUIのAPIを書いています。</p>
+
+<!-- ======================= 案1 ======================= -->
+<section class="plan">
+  <div class="ph"><span class="num">1</span><div><h2>リスト — 純正アプリのように静かに</h2><p>リマインダーやカレンダーのような、iOS標準そのものの佇まい。読みやすさ最優先。</p></div></div>
+  <div class="meta"><div><b>配色</b>システムのグレー背景＋箱色のアイコンタイル</div><div><b>書体</b>SF Pro</div><div><b>箱の表現</b>設定アプリ風の角丸アイコン（gift.fill）</div><div><b>開け方</b>行からズームで全画面へ → 箱の色のメッシュ背景＋紙吹雪</div></div>
+  <div class="phones">
+    <div class="pw"><div class="phone p1"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div><div class="edge"></div>
+      <div class="tb"><div class="btn g"><svg><use href="#in"/></svg></div><div class="btn tint" style="background:#007aff"><svg><use href="#plus"/></svg></div></div>
+      <div class="lt" style="padding-top:8px">おくりばこ</div>
+      <div class="sec">開けられます</div>
+      <div class="list"><div class="rw"><div class="ic m-red"><svg class="gift"><use href="#gift"/></svg></div><div class="tx"><div>サンプルの箱</div><span>12月22日</span></div><span class="tr open">開ける</span></div></div>
+      <div class="sec">もうすぐ</div>
+      <div class="list">
+        <div class="rw shake"><div class="ic m-green"><svg class="gift"><use href="#gift"/></svg></div><div class="tx"><div>3日後のおたのしみ</div><span>12月25日（金）</span></div><span class="tr">あと3日</span></div>
+        <div class="rw"><div class="ic m-gold"><svg class="gift"><use href="#gift"/></svg></div><div class="tx"><div>記念日の箱</div><span>4月3日（土）</span></div><span class="tr">あと102日</span></div>
+      </div>
+      <div class="toast g" style="bottom:96px"><svg class="gift"><use href="#lock"/></svg>12月25日に開けられます</div>
+      <div class="tab26 g" style="--tc:#007aff"><div class="on"><svg class="gift"><use href="#tray"/></svg>とどいた</div><div><svg class="gift"><use href="#send"/></svg>つくった</div></div>
+    </div><div class="cap">箱一覧</div><div class="api">TabView（Liquid Glass のタブバー）<br>List(.insetGrouped) / Section<br>toolbar ＋ ToolbarItem（自動でガラス）<br>開ける日前：phaseAnimator で揺れ＋<br>.sensoryFeedback(.warning)＋ガラスのトースト</div></div>
+
+    <div class="pw"><div class="phone p1"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div><div class="dim"></div>
+      <div class="sheet form" style="background:#f2f2f7">
+        <div class="grab"></div>
+        <div class="sh"><div class="btn g"><svg><use href="#x"/></svg></div>新しい箱<div class="btn tint" style="background:#007aff"><svg><use href="#check"/></svg></div></div>
+        <div style="display:flex;justify-content:center;margin:2px 0 14px"><div class="ic m-red" style="width:64px;height:64px;border-radius:17px"><svg class="gift" style="width:34px;height:34px"><use href="#gift"/></svg></div></div>
+        <div class="list"><div class="fr">メリークリスマス</div><div class="fr" style="height:76px;align-items:flex-start;line-height:1.5">いつもありがとう。<br>来年もよろしくね。</div></div>
+        <div class="list"><div class="fr"><span>写真</span><span class="bl">選択</span></div><div class="fr"><span>開ける日</span><span class="pv">2026/12/25</span></div></div>
+        <div class="list"><div class="cl"><div class="m-red sel"></div><div class="m-blue"></div><div class="m-green"></div><div class="m-gold"></div><div class="m-purple"></div></div></div>
+      </div>
+    </div><div class="cap">箱を作る</div><div class="api">.sheet ＋ Form / TextField / TextEditor<br>PhotosPicker / DatePicker(.compact)<br>✕ = .cancellationAction ✓ = .confirmationAction</div></div>
+
+    <div class="pw"><div class="phone p1 dark m-red"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div>
+      <div class="tb"><div class="btn gd"><svg><use href="#x"/></svg></div><div class="btn gd"><svg><use href="#share"/></svg></div></div>
+      <div style="position:absolute;inset:0;pointer-events:none">
+        <i style="position:absolute;left:30px;top:120px;width:7px;height:12px;border-radius:2px;background:#ffd60a;transform:rotate(20deg)"></i><i style="position:absolute;left:240px;top:140px;width:7px;height:12px;border-radius:2px;background:#fff;transform:rotate(-30deg)"></i><i style="position:absolute;left:120px;top:100px;width:7px;height:12px;border-radius:2px;background:#5ac8fa;transform:rotate(50deg)"></i><i style="position:absolute;left:200px;top:110px;width:7px;height:12px;border-radius:2px;background:#ffd60a"></i><i style="position:absolute;left:60px;top:170px;width:7px;height:12px;border-radius:2px;background:#fff;transform:rotate(70deg)"></i>
+      </div>
+      <div style="padding:60px 22px 0;color:#fff">
+        <div style="height:220px;border-radius:30px;background:rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 1px 1px rgba(255,255,255,.4)"><svg class="gift" style="width:84px;height:84px"><use href="#gift"/></svg></div>
+        <div style="font-size:13px;font-weight:600;opacity:.8;margin-top:22px">12月22日</div>
+        <div style="font-size:28px;font-weight:800;letter-spacing:-.01em;margin:2px 0 10px">サンプルの箱</div>
+        <div style="font-size:17px;line-height:1.65">開けてくれてありがとう。大切な日に、こんなふうにメッセージが届きます。</div>
+      </div>
+    </div><div class="cap">開封（写真なし＝箱の色＋gift）</div><div class="api">.navigationTransition(.zoom) で行から拡大<br>MeshGradient 背景 / symbolEffect(.bounce)<br>Canvas＋TimelineView の紙吹雪<br>ShareLink（.okuribako）</div></div>
+  </div>
+</section>
+
+<!-- ======================= 案2 ======================= -->
+<section class="plan">
+  <div class="ph"><span class="num">2</span><div><h2>カルーセル — 大きな箱を一つずつ</h2><p>箱を1画面に1つずつ大きく見せ、横にスワイプして選ぶ。開けた中身は手紙のように読める。</p></div></div>
+  <div class="meta"><div><b>配色</b>黒の背景＋箱色のメッシュグラデーション、開封後は生成りの紙</div><div><b>書体</b>New York（明朝系の欧文セリフ）＋SF Pro</div><div><b>箱の表現</b>縦長の大きなカード＋光る gift</div><div><b>開け方</b>長押しでリングがたまる（触覚フィードバック付き）→ 光って手紙が開く</div></div>
+  <div class="phones">
+    <div class="pw"><div class="phone p2 dark"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div>
+      <div class="tb" style="top:50px"><div class="btn gd"><svg><use href="#in"/></svg></div><div class="btn tint" style="background:#fff;color:#000"><svg><use href="#plus"/></svg></div></div>
+      <div class="lt" style="padding-top:50px">おくりばこ</div><div class="sub">とどいた箱 3つ ・ 左右にスワイプ</div>
+      <div class="rail" style="height:350px">
+        <div class="big m-purple" style="left:-196px;opacity:.6;transform:scale(.9)"></div>
+        <div class="big m-green shake" style="left:30px;width:220px"><div class="who">とどいた箱</div><svg class="gift sym"><use href="#gift"/></svg><div class="t">3日後のおたのしみ</div><div class="d"><b>3</b><span>12月25日に開けられます</span></div></div>
+        <div class="big m-blue" style="left:266px;opacity:.6;transform:scale(.9)"></div>
+      </div>
+      <div class="dots"><i></i><i class="on"></i><i></i></div>
+      <div class="tab26 gd" style="--tc:#fff"><div class="on"><svg class="gift"><use href="#tray"/></svg>とどいた</div><div><svg class="gift"><use href="#send"/></svg>つくった</div></div>
+    </div><div class="cap">箱一覧</div><div class="api">TabView（Liquid Glass のタブバー）<br>ScrollView(.horizontal) ＋ .scrollTargetBehavior(.paging)<br>.scrollTransition で左右の箱を縮小<br>開ける日前：揺れ＋日数の文字が日付に変わる<br>（.contentTransition(.numericText())）</div></div>
+
+    <div class="pw"><div class="phone p2 dark"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div><div class="dim" style="background:rgba(0,0,0,.4)"></div>
+      <div class="sheet" style="background:#1c1c1e;color:#fff">
+        <div class="grab"></div>
+        <div class="sh"><div class="btn gd"><svg><use href="#x"/></svg></div>新しい箱<div class="btn tint" style="background:#fff;color:#000"><svg><use href="#check"/></svg></div></div>
+        <div class="m-red" style="margin:0 60px 16px;height:170px;border-radius:26px;padding:14px;text-align:center"><svg class="gift" style="width:46px;height:46px;margin-top:22px"><use href="#gift"/></svg><div style="font-family:var(--ny);font-size:17px;font-weight:700;margin-top:10px">メリークリスマス</div><div style="font-size:30px;font-weight:800;margin-top:6px">3</div></div>
+        <div style="margin:0 12px;background:#2c2c2e;border-radius:22px">
+          <div style="padding:12px 16px;border-bottom:.5px solid #3a3a3c">メリークリスマス</div>
+          <div style="padding:12px 16px;height:62px;line-height:1.5;border-bottom:.5px solid #3a3a3c;color:#ddd">いつもありがとう。来年も…</div>
+          <div style="padding:12px 16px;display:flex;justify-content:space-between;border-bottom:.5px solid #3a3a3c"><span>写真</span><span style="color:#0a84ff">選択</span></div>
+          <div style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center"><span>開ける日</span><span style="background:#3a3a3c;border-radius:8px;padding:5px 10px;font-size:15px">2026/12/25</span></div>
+        </div>
+        <div class="cl" style="justify-content:center"><div class="m-red sel" style="box-shadow:0 0 0 2.5px #1c1c1e,0 0 0 5px #fff"></div><div class="m-blue"></div><div class="m-green"></div><div class="m-gold"></div><div class="m-purple"></div></div>
+      </div>
+    </div><div class="cap">箱を作る（上の箱が入力に合わせて変わる）</div><div class="api">.sheet ＋ Form（ダーク）<br>上部に完成形のカードをライブ表示<br>PhotosPicker / DatePicker</div></div>
+
+    <div class="pw"><div class="phone p2 letter"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div>
+      <div class="tb"><div class="btn g"><svg><use href="#x"/></svg></div><div class="btn g"><svg><use href="#share"/></svg></div></div>
+      <div class="paper">
+        <div class="phb m-red"><svg class="gift"><use href="#gift"/></svg></div>
+        <small>12月22日にひらいた箱</small>
+        <h4>サンプルの箱</h4>
+        <p>開けてくれてありがとう。大切な日に、こんなふうにメッセージが届きます。</p>
+      </div>
+    </div><div class="cap">開封（長押し → 光 → 手紙）</div><div class="api">長押し中：Circle().trim でリング＋<br>.sensoryFeedback(.impact) を段階的に<br>開封：.matchedGeometryEffect で手紙へ<br>New York：.font(.system(design: .serif))</div></div>
+  </div>
+</section>
+
+<!-- ======================= 案3 ======================= -->
+<section class="plan">
+  <div class="ph"><span class="num">3</span><div><h2>コレクション — 丸い箱を並べて集める</h2><p>フィットネスアプリのアワード（バッジ）のように、箱を丸く並べる。開けるときは箱をタップして、ふたがぽんと開く。</p></div></div>
+  <div class="meta"><div><b>配色</b>温かい白＋オレンジのアクセント、箱は立体的な球</div><div><b>書体</b>SF Pro Rounded（丸ゴシック）</div><div><b>箱の表現</b>3列グリッドの丸いバッジ。開ける日前の箱は色を薄くして鍵マーク</div><div><b>開け方</b>台座の上の箱をタップ → 跳ねてふたが開き紙吹雪 → 中身が下からシートで出る</div></div>
+  <div class="phones">
+    <div class="pw"><div class="phone p3"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div><div class="edge"></div>
+      <div class="tb"><div class="btn g"><svg><use href="#in"/></svg></div><div class="btn tint" style="background:#ff6b3d"><svg><use href="#plus"/></svg></div></div>
+      <div class="lt" style="padding-top:8px">おくりばこ</div>
+      <div class="sec">開けられる <span>1</span></div>
+      <div class="grid"><div class="it"><div class="orb m-red"><svg class="gift"><use href="#gift"/></svg></div><b>サンプルの箱</b><span class="ok">開けられます</span></div></div>
+      <div class="sec">まだ開かない <span>2</span></div>
+      <div class="grid">
+        <div class="it shake"><div class="orb m-green lock"><svg class="gift"><use href="#gift"/></svg><div class="lk"><svg class="gift"><use href="#lock"/></svg></div></div><b>3日後の…</b><span>あと3日</span></div>
+        <div class="it"><div class="orb m-gold lock"><svg class="gift"><use href="#gift"/></svg><div class="lk"><svg class="gift"><use href="#lock"/></svg></div></div><b>記念日の箱</b><span>あと102日</span></div>
+      </div>
+      <div class="toast g" style="bottom:96px"><svg class="gift"><use href="#lock"/></svg>12月25日に開けられます</div>
+      <div class="tab26 g" style="--tc:#ff6b3d"><div class="on"><svg class="gift"><use href="#tray"/></svg>とどいた</div><div><svg class="gift"><use href="#send"/></svg>つくった</div></div>
+    </div><div class="cap">箱一覧</div><div class="api">TabView（Liquid Glass のタブバー）<br>LazyVGrid（3列）<br>開ける日前：.saturation で色を薄く＋lock.fill<br>揺れ：keyframeAnimator</div></div>
+
+    <div class="pw"><div class="phone p3"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div><div class="dim"></div>
+      <div class="sheet" style="background:#fbf7f2">
+        <div class="grab"></div>
+        <div class="sh"><div class="btn g"><svg><use href="#x"/></svg></div>新しい箱<div class="btn tint" style="background:#ff6b3d"><svg><use href="#check"/></svg></div></div>
+        <div style="display:flex;justify-content:center;margin:0 0 10px"><div class="orb m-red" style="width:96px;height:96px;margin:0"><svg class="gift" style="width:46px;height:46px"><use href="#gift"/></svg></div></div>
+        <div class="cl" style="justify-content:center;padding-top:4px"><div class="m-red sel"></div><div class="m-blue"></div><div class="m-green"></div><div class="m-gold"></div><div class="m-purple"></div></div>
+        <div style="margin:4px 12px 12px;background:#fff;border-radius:22px">
+          <div style="padding:12px 16px;border-bottom:.5px solid #eee">メリークリスマス</div>
+          <div style="padding:12px 16px;height:62px;line-height:1.5">いつもありがとう。<br>来年もよろしくね。</div>
+        </div>
+        <div style="margin:0 12px;background:#fff;border-radius:22px">
+          <div style="padding:12px 16px;display:flex;justify-content:space-between;border-bottom:.5px solid #eee"><span>写真</span><span style="color:#ff6b3d">選択</span></div>
+          <div style="padding:10px 16px;display:flex;justify-content:space-between;align-items:center"><span>開ける日</span><span style="background:#f2ede6;border-radius:8px;padding:5px 10px;font-size:15px">2026/12/25</span></div>
+        </div>
+      </div>
+    </div><div class="cap">箱を作る（色を選ぶと球の色が変わる）</div><div class="api">.sheet ＋ Form<br>色の切り替え：.animation(.spring) ＋ symbolEffect<br>.fontDesign(.rounded) をアプリ全体に</div></div>
+
+    <div class="pw"><div class="phone p3"><div class="island"></div><div class="home"></div>
+      <div class="sb"><span>9:41</span><span>▮▮▮</span></div>
+      <div class="tb"><div class="btn g"><svg><use href="#x"/></svg></div><div class="btn g"><svg><use href="#share"/></svg></div></div>
+      <div class="stage"><div class="pedestal"></div><div class="bigorb m-red"><svg class="gift"><use href="#gift"/></svg></div>
+        <div class="conf"><i style="left:60px;top:40px;background:#ff6b3d;transform:rotate(20deg)"></i><i style="left:220px;top:30px;background:#34c759;transform:rotate(-30deg)"></i><i style="left:100px;top:10px;background:#ffd60a;transform:rotate(50deg)"></i><i style="left:190px;top:70px;background:#5ac8fa"></i><i style="left:40px;top:110px;background:#af52de;transform:rotate(70deg)"></i><i style="left:245px;top:120px;background:#ffd60a;transform:rotate(-20deg)"></i></div>
+      </div>
+      <div class="detent"><div class="grab" style="margin-top:7px"></div>
+        <div class="phb m-red"><svg class="gift" style="width:50px;height:50px"><use href="#gift"/></svg></div>
+        <h4>サンプルの箱</h4>
+        <p>開けてくれてありがとう。大切な日に、こんなふうにメッセージが届きます。</p>
+      </div>
+    </div><div class="cap">開封（箱が跳ねる → 紙吹雪 → シート）</div><div class="api">keyframeAnimator（縮む→跳ねる→ふたが開く）<br>Canvas の紙吹雪<br>.sheet(.presentationDetents([.medium, .large]))</div></div>
+  </div>
+</section>
+
+<p style="text-align:center;color:#555">3案とも下部は Liquid Glass のタブバー（とどいた／つくった）。右上は「受け取る」「＋作る」。開封画面右上の共有ボタンで .okuribako ファイルを送ります。<br><b>番号（1 / 2 / 3）だけでお答えください。</b></p>
+</body>
+</html>

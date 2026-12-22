@@ -1,0 +1,41 @@
+# macOS
+.DS_Store
+
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+timeline.xctimeline
+playground.xcworkspace
+.build/
+.swiftpm/
+
+# Secrets / signing — never commit
+GoogleService-Info.plist
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+*.provisionprofile
+.env
+.env.*
+
+# Personal data (photos, exported boxes)
+*.okuribako
+/private/
+/screenshots-raw/
+
+# Firebase CLI
+.firebase/
+firebase-debug.log
+firestore-debug.log
+.firebaserc
