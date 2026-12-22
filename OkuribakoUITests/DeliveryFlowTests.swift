@@ -20,7 +20,7 @@ final class DeliveryFlowTests: XCTestCase {
         let title = app.textFields["タイトル"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
-        title.typeText("From A")
+        title.typeText("メリークリスマス")
         app.descendants(matching: .any)["photo-picker"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20))
@@ -46,7 +46,7 @@ final class DeliveryFlowTests: XCTestCase {
         shoot("deliver-2-code")
         app.buttons["receive-by-code"].tap()
 
-        let card = app.descendants(matching: .any)["box-From A"]
+        let card = app.descendants(matching: .any)["box-メリークリスマス"]
         XCTAssertTrue(card.waitForExistence(timeout: 20))
         sleep(1)
         shoot("deliver-3-received")

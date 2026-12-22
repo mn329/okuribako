@@ -19,7 +19,7 @@
 - 案1・案3 の要素（リスト行、グリッド、丸いバッジ、タップで跳ねて開く演出）は混ぜない。カードのタップは開封画面への移動だけに使う
 - `GoogleService-Info.plist`、Team ID、個人の写真、メールアドレスをコミットしない
 - plist が無くてもビルド・起動でき、ファイル経由で動く
-- firebase コマンドには毎回 `--project <okuribako の ID>` を付ける。CLI のアカウントには別アプリ 別プロジェクト があり、誤ってルールを上書きしないため
+- firebase コマンドには毎回 `--project <okuribako の ID>` を付ける。CLI のアカウントには別アプリのプロジェクトがあり、誤ってルールを上書きしないため
 - コミット末尾に `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
 
 ## 設計書から変える点・補う点

@@ -46,6 +46,7 @@ struct CreateBoxView: View {
 
                 Section("箱の色") { colorPicker }
             }
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("新しい箱")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
