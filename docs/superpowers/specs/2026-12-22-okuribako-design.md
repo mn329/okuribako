@@ -1,7 +1,7 @@
 # おくりばこ 設計書
 
 - 日付: 2026-12-22
-- 状態: レビュー待ち
+- 状態: **承認済み（2026-12-22）**
 - 参照モック: `docs/design/ui-mocks.html`（案2 カルーセル）, `docs/design/open-animation.html`（開封アニメーション）
 
 ## 1. 目的と背景
@@ -17,7 +17,7 @@
 1. Xcode でビルドが通り、iOS シミュレータで起動できる
 2. サンプルの箱が開封できる
 3. 箱を作って保存し、一覧に表示される
-4. 箱を届けて（Firebase 経由・ファイル経由）、受け取り直せる
+4. 箱を届けて受け取り直せる（ファイル経由は必須。Firebase 経由は `GoogleService-Info.plist` が用意されれば確認する）
 5. `docs/advent-article.md` に Qiita へ貼れる記事が完成している
 6. GitHub の public リポジトリ `okuribako` に push 済み
 
@@ -97,7 +97,7 @@ TabView（Liquid Glass のタブバー）
 - 横ページングの大きなカード（`ScrollView(.horizontal)` + `.scrollTargetBehavior(.viewAligned)` + `.scrollTransition` で左右のカードを縮小・薄く）
 - カード：箱の色の MeshGradient（ゆっくり動く）、リボン帯、`gift.fill`、タイトル（New York）、残り日数を大きく
 - 開ける日前：残り「n 日」。タップ／長押しするとカードが揺れ（keyframeAnimator）、`.sensoryFeedback(.warning)`、日数表示が「M月d日に開けられます」に切り替わる（`.contentTransition(.numericText())` / 数秒で戻る）
-- 開ける日以降：「長押しで開ける」表示。長押しで開封画面へ（長押しのためは開封画面の冒頭で行う ※5.5）
+- 開ける日以降：カードに「タップして開ける」。**タップで開封画面（fullScreenCover）へ移り、開封画面の中で箱を長押し（1.2 秒）して開ける**（5.5）
 - 空の状態：`ContentUnavailableView`（「まだ箱がありません」＋作る／受け取るボタン）
 - つくった箱のカードには「送る」導線（カードの contextMenu と、カード下の小さなガラスボタン）
 
@@ -241,6 +241,10 @@ okuribako/
 └─ .gitignore   （GoogleService-Info.plist, xcuserdata, DerivedData, build/, *.ipa, .DS_Store など）
 ```
 - Bundle ID：`com.mn329.okuribako`（案。最後にまとめて提示）
+- Xcode プロジェクトは **XcodeGen**（`project.yml`）で生成し、生成した `Okuribako.xcodeproj` もコミットする（Xcode で開くだけで動くように）。`GoogleService-Info.plist` は `optional: true` のリソースとして参照
+- 署名：シミュレータのみで確認する（Team 不要）。実機・TestFlight 配布は今回の範囲外（記事では調べたこととして書く）
+- スクリーンショット：シミュレータから `xcrun simctl io booted screenshot` で撮り、`docs/screenshots/` に置く（写真は使わない／サンプルデータのみ）
+- Qiita への投稿はユーザーが行う
 - Firebase SDK は SPM（firebase-ios-sdk、FirebaseAuth と FirebaseFirestore のみリンク）
 
 ### 5.8 テスト
@@ -260,11 +264,10 @@ okuribako/
 - `docs/notes.md`：詰まった点・設計判断・画像の実測値
 - 最終まとめ：Bundle ID 案、App Store 説明文案、プライバシーポリシー（Firebase に保存する内容、匿名 ID、保存期間、削除方法、写真の EXIF 除去）
 
-## 5.10 時間が足りない場合の優先度（提案・ユーザー確認待ち）
-1. 必須：3 画面・保存・画像最適化・シード・ファイル経由の受け渡し・ビルド／起動
-2. 必須：記事
-3. RealityKit の 3D 開封（間に合わなければ 2.5D に切り替え、演出の流れは残す）
-4. Firebase で直接届ける（最後に削る候補。削った場合は記事で「次にやること」として書く）
+## 5.10 時間が足りない場合の削る順番（承認済み）
+- 削らない：3 画面・保存・画像最適化・シード・ファイル経由の受け渡し・ビルド／起動、記事
+- **最初に削る**：RealityKit の 3D 表現 → SwiftUI 2.5D に切り替える（開封演出の流れ自体は残す）
+- **最後まで残す（どうしても無理な場合のみ削る）**：Firebase で直接届ける機能。削った場合は記事で「次にやること」として書き、完了条件 4 はファイル経由の受け渡しで満たしたとみなす
 
 ## 6. builder に任せること
 - RealityKit とフォールバックの選択、各アニメーションの細かな値

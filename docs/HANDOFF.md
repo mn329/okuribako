@@ -10,7 +10,7 @@
 ## 進め方（ユーザー指定）
 - superpowers の流れで進める：設計（済）→ **実装計画（次はここ：superpowers:writing-plans）** → 実装 → 検証
 - 計画の保存先：`docs/superpowers/plans/2026-12-22-okuribako.md`
-- 期限：**12/23 中に記事公開・アプリ完成**。時間が足りない場合の削る順番は設計書 5.10（承認済み）
+- 期限：**12/23 中に記事公開・アプリ完成**。時間が足りない場合は設計書 5.10：**最初に RealityKit を 2.5D に切り替え、Firebase は最後まで残す**
 
 ## 確定した主な決定（詳細は設計書）
 - SwiftUI / Swift 6.2（Swift 6 言語モード）/ iOS 26 以上 / `@Observable`
