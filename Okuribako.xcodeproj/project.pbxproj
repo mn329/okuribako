@@ -55,13 +55,17 @@
 		8B1E6EEB03C5C505D862C6FF /* TimeoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D6F99ABDA0C673A1A186B03 /* TimeoutTests.swift */; };
 		8BA85F938ADE37FBF2904975 /* AccountFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB44946F4654046A5FDC67A4 /* AccountFlowTests.swift */; };
 		8CF42CED732056AE84A92D38 /* EffectView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1780105252106C193753B086 /* EffectView.swift */; };
+		8FD9687F5DBE6D6418BA958A /* RibbonMesh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 358FB225B56115FFEFC76A9E /* RibbonMesh.swift */; };
 		96AD7CA69F77CF47611C63F0 /* WidgetSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A134DAD6BFE370541032C0EC /* WidgetSnapshotTests.swift */; };
 		96DA972903DFE21172B82C83 /* EffectField.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E323FCDE31119D8C8BCE86 /* EffectField.swift */; };
 		9EFAD4DD14D31E2B7317D6A8 /* OkuribakoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF7DF0A3D815F670AE9C721 /* OkuribakoWidget.swift */; };
+		A5B65BD50167A780DBC11946 /* RibbonPathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */; };
 		A8D61AEA3BEE92412EA19C31 /* LetterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDDBC2F59E71CD4D0EF24B0C /* LetterView.swift */; };
 		A9866C66C01F46F7AF0E1A28 /* MemoryViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB2A25FED70C0922FDAD10A /* MemoryViewer.swift */; };
 		AC75B648208BDC659FA11501 /* BoxTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = D16E13AA40B13A13A42210DD /* BoxTemplate.swift */; };
 		B48B9357E11F287E1495AD02 /* LetterStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98C8C7D48382DEF35846D5CB /* LetterStyleTests.swift */; };
+		B6BCEDD58F68199A807634E0 /* GiftNotifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA1E174F7A62B6D21FF87A1D /* GiftNotifierTests.swift */; };
+		B801D939E98CDE0F4CECADAA /* RibbonPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F5F8588BF069553354DC2E /* RibbonPath.swift */; };
 		B8D9F8160A17D3FD8C055687 /* BoxPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12BF7FB60B624A626275802 /* BoxPersistence.swift */; };
 		BA4C89E1D9E459E3D497008A /* EmulatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10823C7DA67FF8FE0BF7C4B8 /* EmulatorTests.swift */; };
 		BAB7D33D9E6FE5B62E90DA4D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2F77426D73CDB74D6F427812 /* Assets.xcassets */; };
@@ -74,6 +78,7 @@
 		C876CC15522735E14AAB3795 /* ShareCodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8245AC5FB18FD4F127340246 /* ShareCodeTests.swift */; };
 		CAA9299DDD53B252F8D418C0 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936787A689D68C8111326C77 /* FriendsView.swift */; };
 		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
+		DCA008B35CA9BA457C3DAF20 /* GiftNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */; };
 		DE03C37F28C2643444D7D02A /* GiftStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738AD944DAE195D8B2A40D3A /* GiftStage.swift */; };
 		DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */; };
 		E1022A0A00863F19F75C1E78 /* MemoryCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */; };
@@ -131,13 +136,16 @@
 		0D1ADE9FD1322A2C0EBC8F79 /* CreateBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateBoxView.swift; sourceTree = "<group>"; };
 		0D32B7DA42D9752FF4B15047 /* LetterImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterImage.swift; sourceTree = "<group>"; };
 		10823C7DA67FF8FE0BF7C4B8 /* EmulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmulatorTests.swift; sourceTree = "<group>"; };
+		11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RibbonPathTests.swift; sourceTree = "<group>"; };
 		1780105252106C193753B086 /* EffectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectView.swift; sourceTree = "<group>"; };
+		2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftNotifier.swift; sourceTree = "<group>"; };
 		27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseBootstrapTests.swift; sourceTree = "<group>"; };
 		2B06CC00F1AE5967DEF1108A /* OkuribakoWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = OkuribakoWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		2D75DA59324C41009F3F3338 /* OkuribakoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OkuribakoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2F77426D73CDB74D6F427812 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2FF8245B077A359F9810980B /* SendBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendBoxView.swift; sourceTree = "<group>"; };
 		332A3D986D135CDB10DDF4F1 /* BoxCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxCardView.swift; sourceTree = "<group>"; };
+		358FB225B56115FFEFC76A9E /* RibbonMesh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RibbonMesh.swift; sourceTree = "<group>"; };
 		3A78EBCE0DA71EAD656F6A51 /* OpeningSequence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningSequence.swift; sourceTree = "<group>"; };
 		3EE1A50A92E21340CC1A7ADB /* ActionRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionRunner.swift; sourceTree = "<group>"; };
 		44880B58C08E35C9BB40733A /* FirebaseBootstrap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseBootstrap.swift; sourceTree = "<group>"; };
@@ -154,6 +162,7 @@
 		668389676CF8654FE29EBA00 /* FriendService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendService.swift; sourceTree = "<group>"; };
 		6D669BADF0C03F8E62A9865D /* OpeningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningTests.swift; sourceTree = "<group>"; };
 		704E7120D524091634253439 /* ProfileSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileSections.swift; sourceTree = "<group>"; };
+		71F5F8588BF069553354DC2E /* RibbonPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RibbonPath.swift; sourceTree = "<group>"; };
 		738AD944DAE195D8B2A40D3A /* GiftStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftStage.swift; sourceTree = "<group>"; };
 		74442E855B2302A458BE0458 /* BoxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTests.swift; sourceTree = "<group>"; };
 		7484F12A225842D037A504CB /* Okuribako.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Okuribako.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -182,6 +191,7 @@
 		BF41CEB3986086BBFB6441A9 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCloud.swift; sourceTree = "<group>"; };
 		C5855C137092A86C5055CB00 /* OkuribakoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoApp.swift; sourceTree = "<group>"; };
+		CA1E174F7A62B6D21FF87A1D /* GiftNotifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftNotifierTests.swift; sourceTree = "<group>"; };
 		CB44946F4654046A5FDC67A4 /* AccountFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountFlowTests.swift; sourceTree = "<group>"; };
 		CBB79509195920E1D0538F17 /* AccountService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountService.swift; sourceTree = "<group>"; };
 		CE19AD4FCCE080A8F37EFCD6 /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
@@ -235,12 +245,14 @@
 				27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */,
 				D2C5684BCC783A028E512472 /* FriendStoreTests.swift */,
 				9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */,
+				CA1E174F7A62B6D21FF87A1D /* GiftNotifierTests.swift */,
 				530FB464DB36CD1CDB8EBD4A /* ImageProcessorTests.swift */,
 				EB002ADC7F316A7E49307F7A /* LetterImageTests.swift */,
 				98C8C7D48382DEF35846D5CB /* LetterStyleTests.swift */,
 				B1AA0912C0CC6D83570EC09B /* MemoryFlightTests.swift */,
 				E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */,
 				4F89C90F7427C50CE76BD244 /* OpeningSequenceTests.swift */,
+				11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */,
 				8245AC5FB18FD4F127340246 /* ShareCodeTests.swift */,
 				D8EEF684A7C14CA1FE313DB5 /* TestSupport.swift */,
 				4D6F99ABDA0C673A1A186B03 /* TimeoutTests.swift */,
@@ -292,6 +304,7 @@
 				FF275A091EFEC781FE5AF082 /* FirestoreDelivery.swift */,
 				EDDAE352426A100C6FCB4F56 /* FirestoreFriends.swift */,
 				668389676CF8654FE29EBA00 /* FriendService.swift */,
+				2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */,
 				8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */,
 				0D32B7DA42D9752FF4B15047 /* LetterImage.swift */,
 				B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */,
@@ -362,6 +375,8 @@
 				DDDBC2F59E71CD4D0EF24B0C /* LetterView.swift */,
 				C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */,
 				3A78EBCE0DA71EAD656F6A51 /* OpeningSequence.swift */,
+				358FB225B56115FFEFC76A9E /* RibbonMesh.swift */,
+				71F5F8588BF069553354DC2E /* RibbonPath.swift */,
 			);
 			path = Animation;
 			sourceTree = "<group>";
@@ -601,6 +616,7 @@
 				BE9B6C0B94BE879A3FCD7837 /* FriendStore.swift in Sources */,
 				CAA9299DDD53B252F8D418C0 /* FriendsView.swift in Sources */,
 				31616A555EE8B29D9AF2B657 /* GiftBoxScene.swift in Sources */,
+				DCA008B35CA9BA457C3DAF20 /* GiftNotifier.swift in Sources */,
 				DE03C37F28C2643444D7D02A /* GiftStage.swift in Sources */,
 				30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */,
 				593E406DB981D7A9AC0DAB82 /* LetterImage.swift in Sources */,
@@ -616,6 +632,8 @@
 				606C963DC8D4A74412A38354 /* OpeningSequence.swift in Sources */,
 				88CA434E431A676F360D73AA /* ProfileSections.swift in Sources */,
 				DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */,
+				8FD9687F5DBE6D6418BA958A /* RibbonMesh.swift in Sources */,
+				B801D939E98CDE0F4CECADAA /* RibbonPath.swift in Sources */,
 				1BF99DCF110CF2074AA82E5C /* RootView.swift in Sources */,
 				EE6A086C9CC07F2F88422BA4 /* SaveLetterButton.swift in Sources */,
 				C68F0332998FE9A4C5BD046B /* SendBoxView.swift in Sources */,
@@ -665,12 +683,14 @@
 				0F4891E3C98AD57B1F35A186 /* FirebaseBootstrapTests.swift in Sources */,
 				278CDD79A22DB578FA36EF91 /* FriendStoreTests.swift in Sources */,
 				E7BC86E724554A77D0937CDA /* GiftBoxRigTests.swift in Sources */,
+				B6BCEDD58F68199A807634E0 /* GiftNotifierTests.swift in Sources */,
 				18F0984A0DC2024319CBB70F /* ImageProcessorTests.swift in Sources */,
 				E26B5F32DC48DF8F3E491B82 /* LetterImageTests.swift in Sources */,
 				B48B9357E11F287E1495AD02 /* LetterStyleTests.swift in Sources */,
 				7B4545737BBBD5DD3962A77D /* MemoryFlightTests.swift in Sources */,
 				C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */,
 				832FB1970C8B5F1EF3404C03 /* OpeningSequenceTests.swift in Sources */,
+				A5B65BD50167A780DBC11946 /* RibbonPathTests.swift in Sources */,
 				C876CC15522735E14AAB3795 /* ShareCodeTests.swift in Sources */,
 				69133703EC2FA5702820AB25 /* TestSupport.swift in Sources */,
 				8B1E6EEB03C5C505D862C6FF /* TimeoutTests.swift in Sources */,
@@ -797,6 +817,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -816,6 +837,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;

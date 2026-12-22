@@ -40,7 +40,7 @@ final class GiftBoxRig {
     var phase = OpeningPhase.idle {
         didSet {
             guard phase != oldValue else { return }
-            if phase == .lift && oldValue <= .charging { elapsed = 0.95 }
+            if phase == .lift && oldValue <= .charging { elapsed = RibbonPath.end }
             if phase == .hinge { sparkle() }
         }
     }
@@ -55,12 +55,13 @@ final class GiftBoxRig {
 
     private let turntable = Entity()
     private let hinge = Entity()
-    private let bow = Entity()
-    private let loops = [Entity(), Entity()]
-    private let tails = [Entity(), Entity()]
     private var knot = Entity()
-    private var sideRibbons: [Entity] = []
-    private var topRibbons: [Entity] = []
+    /// 左右の輪、左右の帯、前後の帯
+    private var loops: [RibbonMesh] = []
+    private var arms: [RibbonMesh] = []
+    private var band: RibbonMesh?
+    /// 最後に形を作ったときの値。変わらなければ作り直さない
+    private var drawn: (untied: Float, slipped: Float)?
     private let glow = PointLight()
     private var glowPlate = ModelEntity()
     private let sparkles = Entity()
@@ -73,7 +74,7 @@ final class GiftBoxRig {
         addCameraAndLights()
         addBody(paper(UIColor(color.base)))
         addLid(paper(UIColor(color.base)))
-        addBow()
+        addRibbon()
         addGlow()
         pose()
     }
@@ -137,8 +138,6 @@ final class GiftBoxRig {
         for side: Float in [-1, 1] {
             _ = add([s.x, s.y, wall], [0, 0, side * (s.z - wall) / 2], material)
             _ = add([wall, s.y, s.z], [side * (s.x - wall) / 2, 0, 0], material)
-            sideRibbons.append(add([Self.ribbonWidth, s.y, 0.02], [0, 0, side * (s.z / 2 + 0.008)], satin))
-            sideRibbons.append(add([0.02, s.y, Self.ribbonWidth], [side * (s.x / 2 + 0.008), 0, 0], satin))
         }
     }
 
@@ -155,57 +154,18 @@ final class GiftBoxRig {
         lining.position.y = -h / 2 - 0.004
         lid.addChild(shell)
         lid.addChild(lining)
-
-        for (size, isAcross) in [(SIMD3<Float>(Self.ribbonWidth, 0.02, d + 0.02), false), (SIMD3<Float>(w + 0.02, 0.02, Self.ribbonWidth), true)] {
-            let strip = ModelEntity(mesh: .generateBox(size: size, cornerRadius: 0.008), materials: [satin])
-            strip.position.y = h / 2 + (isAcross ? 0.010 : 0.006)
-            lid.addChild(strip)
-            topRibbons.append(strip)
-        }
-        for side: Float in [-1, 1] {
-            let front = ModelEntity(mesh: .generateBox(size: [Self.ribbonWidth, h, 0.02]), materials: [satin])
-            front.position = [0, 0, side * (d / 2 + 0.006)]
-            let edge = ModelEntity(mesh: .generateBox(size: [0.02, h, Self.ribbonWidth]), materials: [satin])
-            edge.position = [side * (w / 2 + 0.006), 0, 0]
-            for strip in [front, edge] {
-                lid.addChild(strip)
-                topRibbons.append(strip)
-            }
-        }
-        bow.position = [0, h / 2 + 0.02, 0]
-        lid.addChild(bow)
     }
 
-    private func addBow() {
-        var options = MeshResource.ShapeExtrusionOptions()
-        options.extrusionMethod = .linear(depth: 0.2)
-        options.chamferRadius = 0.02
-        let ring = Path(ellipseIn: CGRect(x: 0.02, y: -0.19, width: 0.74, height: 0.38))
-            .strokedPath(StrokeStyle(lineWidth: 0.07))
-        let tail = Path { path in
-            path.move(to: CGPoint(x: -0.1, y: 0))
-            path.addLine(to: CGPoint(x: 0.1, y: 0))
-            path.addLine(to: CGPoint(x: 0.12, y: -0.62))
-            path.addLine(to: CGPoint(x: 0, y: -0.52))
-            path.addLine(to: CGPoint(x: -0.12, y: -0.62))
-            path.closeSubpath()
-        }
-        var tailOptions = options
-        tailOptions.extrusionMethod = .linear(depth: 0.02)
-        tailOptions.chamferRadius = 0.004
-        for index in 0..<2 {
-            if let mesh = try? MeshResource(extruding: ring, extrusionOptions: options) {
-                loops[index].addChild(ModelEntity(mesh: mesh, materials: [satin]))
-            }
-            if let mesh = try? MeshResource(extruding: tail, extrusionOptions: tailOptions) {
-                tails[index].addChild(ModelEntity(mesh: mesh, materials: [satin]))
-            }
-            bow.addChild(loops[index])
-            bow.addChild(tails[index])
-        }
+    private func addRibbon() {
+        // 動きの途中で裏側が見えても、影で黒く沈まないようにする
+        loops = (0..<2).map { _ in RibbonMesh(width: Self.ribbonWidth * 0.85, material: satin) }
+        arms = (0..<2).map { _ in RibbonMesh(width: Self.ribbonWidth, material: satin) }
+        let band = RibbonMesh(width: Self.ribbonWidth, material: satin)
+        self.band = band
+        // ふたが開く前に落ちきるので、ふたではなく台に付ける
+        for ribbon in loops + arms + [band] { turntable.addChild(ribbon.entity) }
         knot = ModelEntity(mesh: .generateBox(size: [0.24, 0.2, 0.24], cornerRadius: 0.08), materials: [satin])
-        knot.position.y = 0.08
-        bow.addChild(knot)
+        turntable.addChild(knot)
     }
 
     private func addGlow() {
@@ -260,8 +220,7 @@ final class GiftBoxRig {
 
     private func pose() {
         poseTurntable()
-        poseBow()
-        poseRibbons()
+        poseRibbon()
         poseLid()
     }
 
@@ -273,56 +232,41 @@ final class GiftBoxRig {
         let jitter = { Float.random(in: -1...1) * strength }
         turntable.position = [jitter() * 0.03, jitter() * 0.015, 0]
         turntable.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0]) * simd_quatf(angle: jitter() * 0.02, axis: [0, 0, 1])
-        let light = max(strength * 0.5, progress(from: 1.21, duration: 0.6))
+        let light = max(strength * 0.5, progress(from: RibbonPath.end + 0.26, duration: 0.6))
         glow.light.intensity = 60_000 * light
         glowPlate.components.set(OpacityComponent(opacity: light))
     }
 
-    private func poseBow() {
-        let untie = easeIn(progress(from: 0, duration: 0.5))
-        let fall = easeIn(progress(from: 0, duration: 0.7))
+    /// 輪が結び目に吸い込まれて端が伸び、結び目がゆるんで、帯ごと滑り落ちる
+    private func poseRibbon() {
+        let hold = phase == .idle ? 0 : holdProgress
+        let untied = RibbonPath.untied(at: elapsed, hold: hold), slipped = RibbonPath.slipped(at: elapsed)
+        guard drawn == nil || drawn! != (untied, slipped) else { return }
+        drawn = (untied, slipped)
         for (index, side) in [Float(-1), 1].enumerated() {
-            let lean = side > 0 ? Float(0.42) : .pi - 0.42
-            loops[index].orientation = simd_quatf(angle: lean - side * untie * 1.3, axis: [0, 0, 1])
-            loops[index].position.y = 0.08
-            loops[index].scale = SIMD3(repeating: 1 - untie * 0.85)
-            fade(loops[index], 1 - untie)
-            tails[index].orientation = simd_quatf(angle: side * (0.75 + fall * 0.5), axis: [0, 0, 1]) * simd_quatf(angle: -1.25, axis: [1, 0, 0])
-            tails[index].position = [side * (0.05 + fall * 0.4), 0.09 - fall * 0.05, 0.05 + fall * 0.6]
-            fade(tails[index], 1 - fall)
+            loops[index].entity.isEnabled = untied < 0.99
+            loops[index].update(RibbonPath.loop(side: side, untied: untied))
+            arms[index].update(RibbonPath.arm(side: side, untied: untied, slipped: slipped))
         }
-        knot.scale = SIMD3(repeating: 1 - untie * 0.8)
-        fade(knot, 1 - untie)
-    }
-
-    private func poseRibbons() {
-        let slip = easeIn(progress(from: 0.45, duration: 0.5))
-        for ribbon in topRibbons { fade(ribbon, 1 - slip) }
-        topRibbons[0].scale.z = 1 - slip * 0.98
-        topRibbons[1].scale.x = 1 - slip * 0.98
-        for ribbon in sideRibbons {
-            ribbon.position.y = -slip * 1.3
-            fade(ribbon, 1 - slip)
-        }
+        band?.update(RibbonPath.band(slipped: slipped))
+        // 結び目は、帯の厚みになるまで平たくほどける
+        let loosen = easeInOut(progress(from: 0.45, duration: 0.45))
+        knot.isEnabled = loosen < 1
+        knot.scale = [1 - loosen * 0.1, 1 - loosen * 0.92, 1 - loosen * 0.1]
+        knot.position = [0, RibbonPath.lidTop + 0.1 - loosen * 0.075, 0]
     }
 
     private func poseLid() {
-        let lift = easeOut(progress(from: 0.95, duration: 0.4))
-        let open = easeInOut(progress(from: 1.21, duration: 0.8))
+        let lift = easeOut(progress(from: RibbonPath.end, duration: 0.4))
+        let open = easeInOut(progress(from: RibbonPath.end + 0.26, duration: 0.8))
         hinge.position = [0, Self.size.y / 2 + lift * 0.3, -(Self.size.z + 0.14) / 2]
         hinge.orientation = simd_quatf(angle: -open * 118 * .pi / 180, axis: [1, 0, 0])
-    }
-
-    private func fade(_ entity: Entity, _ opacity: Float) {
-        entity.isEnabled = opacity > 0.01
-        entity.components.set(OpacityComponent(opacity: opacity))
     }
 
     private func progress(from start: Float, duration: Float) -> Float {
         min(1, max(0, (elapsed - start) / duration))
     }
 
-    private func easeIn(_ t: Float) -> Float { t * t }
     private func easeOut(_ t: Float) -> Float { 1 - (1 - t) * (1 - t) }
     private func easeInOut(_ t: Float) -> Float { t * t * (3 - 2 * t) }
 }

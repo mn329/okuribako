@@ -20,7 +20,11 @@ struct CreateBoxView: View {
     @State private var isConfirmingDiscard = false
     @State private var isPreviewing = false
     @State private var errorMessage: String?
+    @FocusState private var focus: Field?
 
+    private enum Field { case title, message }
+
+    private var canSave: Bool { !trimmedTitle.isEmpty && !isLoadingPhoto && !isLoadingMemories }
     private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// ひな形を選んだだけで、まだ何も書いていなければ false
@@ -32,57 +36,85 @@ struct CreateBoxView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    preview.frame(maxWidth: .infinity)
-                }
-                .listRowBackground(Color.clear)
-
-                Section("テンプレート") { templatePicker }
-                    .listRowInsets(EdgeInsets())
+            ScrollViewReader { proxy in
+                Form {
+                    Section {
+                        preview.frame(maxWidth: .infinity)
+                    }
                     .listRowBackground(Color.clear)
 
-                Section {
-                    TextField("タイトル", text: $draft.title)
-                        .onChange(of: draft.title) { draft.title = String(draft.title.prefix(Self.titleLimit)) }
-                    TextField("メッセージ", text: $draft.message, axis: .vertical)
-                        .lineLimit(4...10)
-                        .onChange(of: draft.message) { draft.message = String(draft.message.prefix(Self.messageLimit)) }
-                } footer: {
-                    if draft.message.count >= Self.messageLimit { Text("メッセージは\(Self.messageLimit)文字までです") }
-                }
+                    Section("テンプレート") { templatePicker }
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
 
-                Section {
-                    photoRow
-                    memoryRow
-                } footer: {
-                    Text("思い出の写真は、箱を開けたときに古い順に浮かびます。")
-                }
-
-                Section {
-                    DatePicker("開ける日", selection: $draft.openDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
-                        .environment(\.locale, Locale(identifier: "ja_JP"))
-                }
-
-                Section("箱の色") { colorPicker }
-
-                Section {
-                    letterSample
-                    paperPicker
-                    Picker("書体", selection: $draft.letter.font) {
-                        ForEach(LetterFont.allCases, id: \.self) { Text($0.name) }
+                    Section {
+                        TextField("タイトル", text: $draft.title)
+                            .focused($focus, equals: .title)
+                            .id(Field.title)
+                            .submitLabel(.next)
+                            .onSubmit { focus = .message }
+                            .onChange(of: draft.title) { draft.title = String(draft.title.prefix(Self.titleLimit)) }
+                        TextField("メッセージ", text: $draft.message, axis: .vertical)
+                            .focused($focus, equals: .message)
+                            .lineLimit(4...10)
+                            .onChange(of: draft.message) { draft.message = String(draft.message.prefix(Self.messageLimit)) }
+                    } header: {
+                        Text("贈ることば")
+                    } footer: {
+                        if draft.message.count >= Self.messageLimit { Text("メッセージは\(Self.messageLimit)文字までです") }
                     }
-                    .pickerStyle(.segmented)
-                    effectPicker
-                } header: {
-                    Text("開けたあとのカード")
-                } footer: {
-                    Text("見本をタップすると、開けたあとの画面を確かめられます。")
+
+                    Section {
+                        DatePicker("開ける日", selection: $draft.openDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                            .environment(\.locale, Locale(identifier: "ja_JP"))
+                    } footer: {
+                        Text("この日が来るまで、中身は見られません。")
+                    }
+
+                    Section {
+                        photoRow
+                        memoryRow
+                    } header: {
+                        Text("写真（なくても作れます）")
+                    } footer: {
+                        Text("思い出の写真は、箱を開けたときに古い順に浮かびます。")
+                    }
+
+                    Section("箱の色") { colorPicker }
+
+                    Section {
+                        letterSample
+                        paperPicker
+                        Picker("書体", selection: $draft.letter.font) {
+                            ForEach(LetterFont.allCases, id: \.self) { Text($0.name) }
+                        }
+                        .pickerStyle(.segmented)
+                        effectPicker
+                    } header: {
+                        Text("開けたあとのカード")
+                    } footer: {
+                        Text("見本をタップすると、開けたあとの画面を確かめられます。")
+                    }
+
+                    Section {
+                        Button(action: save) { Text("この箱を保存").bold().frame(maxWidth: .infinity) }.disabled(!canSave)
+                    } footer: {
+                        Text(trimmedTitle.isEmpty ? "タイトルを入れると保存できます。" : "保存したあとに、送る相手を選べます。")
+                    }
+                }
+                .onChange(of: focus) { _, field in
+                    guard field != nil else { return }
+                    // キーボードの陰に入らないよう、ことばの欄を上に寄せる
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation { proxy.scrollTo(Field.title, anchor: .top) }
+                    }
                 }
             }
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle("新しい箱")
             .navigationBarTitleDisplayMode(.inline)
+            .warmForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("キャンセル", systemImage: "xmark", role: .cancel) {
@@ -94,11 +126,15 @@ struct CreateBoxView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存", systemImage: "checkmark", action: save)
-                        .disabled(trimmedTitle.isEmpty || isLoadingPhoto || isLoadingMemories)
+                        .disabled(!canSave)
+                }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("入力を終える", systemImage: "keyboard.chevron.compact.down") { focus = nil }
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .interactiveDismissDisabled(hasDraft)
         .fullScreenCover(isPresented: $isPreviewing) {
             LetterPreview(box: draftBox, photo: photo.flatMap { UIImage(data: $0.full) }, memories: memories.map(\.image))
@@ -114,8 +150,9 @@ struct CreateBoxView: View {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: .now), to: draft.openDate).day ?? 0
         return BoxCardView(title: trimmedTitle, color: draft.color, status: days > 0 ? .waiting(days: days) : .ready, label: "つくった箱")
             .frame(width: 250, height: 330)
-            .scaleEffect(0.72)
-            .frame(width: 180, height: 238)
+            .scaleEffect(0.46)
+            // キーボードが出ても、タイトルとメッセージの両方が見える高さに収める
+            .frame(width: 115, height: 152)
             .animation(.default, value: draft.color)
             .animation(.default, value: draft.openDate)
     }
@@ -147,8 +184,9 @@ struct CreateBoxView: View {
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .foregroundStyle(isSelected ? .black : .white)
-            .background(isSelected ? .white : Color(hex: 0x3A3A3C), in: .capsule)
+            .foregroundStyle(isSelected ? .white : .primary)
+            .background(isSelected ? Color.brand : .white, in: .capsule)
+            .overlay { Capsule().strokeBorder(.primary.opacity(isSelected ? 0 : 0.12)) }
     }
 
     // MARK: - 開けたあとのカード
@@ -185,8 +223,8 @@ struct CreateBoxView: View {
                             .strokeBorder(option.desk, lineWidth: 4)
                             .frame(width: 38, height: 48)
                             .padding(4)
-                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white, lineWidth: isSelected ? 2.5 : 0) }
-                        Text(option.name).font(.caption2).foregroundStyle(isSelected ? .white : .gray)
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand, lineWidth: isSelected ? 2.5 : 0) }
+                        Text(option.name).font(.caption2).foregroundStyle(isSelected ? .primary : .secondary)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -221,7 +259,7 @@ struct CreateBoxView: View {
         let isLoading = isLoadingPhoto, hasPhoto = photo != nil
         PhotosPicker(selection: $pickerItem, matching: .images) {
             HStack {
-                Text("メインの写真").foregroundStyle(.white)
+                Text("メインの写真").foregroundStyle(Color.primary)
                 Spacer()
                 if isLoading {
                     ProgressView()
@@ -248,7 +286,7 @@ struct CreateBoxView: View {
         let isLoading = isLoadingMemories, count = memories.count
         PhotosPicker(selection: $memoryItems, maxSelectionCount: BoxContent.maxMemories, selectionBehavior: .ordered, matching: .images) {
             HStack {
-                Text("思い出の写真").foregroundStyle(.white)
+                Text("思い出の写真").foregroundStyle(Color.primary)
                 Spacer()
                 if isLoading {
                     ProgressView()
@@ -284,7 +322,7 @@ struct CreateBoxView: View {
                         .fill(LinearGradient(colors: [option.meshColors[0], option.base], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(width: 34, height: 34)
                         .padding(4)
-                        .overlay { Circle().strokeBorder(.white, lineWidth: option == draft.color ? 2.5 : 0) }
+                        .overlay { Circle().strokeBorder(Color.brand, lineWidth: option == draft.color ? 2.5 : 0) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(option.name)

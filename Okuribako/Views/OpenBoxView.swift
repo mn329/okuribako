@@ -21,8 +21,8 @@ struct OpenBoxView: View {
 
     private var content: Box { prepared ?? box }
     private var style: LetterStyle { content.letter ?? LetterStyle() }
-    /// 明るい便箋を読んでいる
-    private var isBright: Bool { sequence.phase == .read && !style.paper.isDark }
+    /// 夜空の便箋に替わるまでは明るい
+    private var isBright: Bool { !(isLetterArriving && style.paper.isDark) }
     /// 箱が奥へ沈み、背景が便箋に合わせた色に変わる
     private var isLetterArriving: Bool { sequence.letterElapsed >= 2.56 }
 
@@ -36,7 +36,7 @@ struct OpenBoxView: View {
                 .animation(.easeInOut(duration: 0.7), value: isLetterArriving)
             memoryCloud
             letter
-            if sequence.phase >= .hinge { EffectView(effect: style.effect, isOnLight: isLetterArriving && !style.paper.isDark).ignoresSafeArea() }
+            if sequence.phase >= .hinge { EffectView(effect: style.effect, isOnLight: isBright).ignoresSafeArea() }
             controls
         }
         .preferredColorScheme(isBright ? .light : .dark)
@@ -51,7 +51,7 @@ struct OpenBoxView: View {
 
     private var background: some View {
         ZStack {
-            RadialGradient(colors: [Color(hex: 0x2A1A2E), .night], center: .init(x: 0.5, y: 0.42), startRadius: 0, endRadius: 420)
+            RadialGradient(colors: [Color(hex: 0xFFF6EC), Color(hex: 0xF9D5C5)], center: .init(x: 0.5, y: 0.42), startRadius: 0, endRadius: 420)
             style.paper.desk
                 .opacity(isLetterArriving ? 1 : 0)
                 .animation(.easeInOut(duration: 0.8), value: isLetterArriving)
@@ -115,7 +115,7 @@ struct OpenBoxView: View {
                 MemoryCloud(images: memories, elapsed: sequence.memoryElapsed, recede: min(1, max(0, (sequence.letterElapsed - 1.86) / 0.9)))
                 Text("タップで手紙へ")
                     .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(.secondary)
                     .padding(.bottom, 24)
                     .opacity(sequence.phase == .memories ? 1 : 0)
                     .animation(.easeOut(duration: 0.3), value: sequence.phase)

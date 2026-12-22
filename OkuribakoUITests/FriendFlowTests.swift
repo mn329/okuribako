@@ -7,12 +7,13 @@ final class FriendFlowTests: XCTestCase {
     private var app: XCUIApplication!
     private var environment: [String: String] { ProcessInfo.processInfo.environment }
 
-    private func launch(isFirst: Bool) throws {
+    private func launch(isFirst: Bool, checksInBackground: Bool = false) throws {
         continueAfterFailure = false
         guard let run = environment["FRIEND_RUN"] else { throw XCTSkip("2 台を使うときだけ実行する") }
         app = XCUIApplication()
         app.launchEnvironment["OKURIBAKO_TEST_STORE"] = "friend-\(run)"
         if !isFirst { app.launchEnvironment["OKURIBAKO_KEEP_LOGIN"] = "1" }
+        if checksInBackground { app.launchEnvironment["OKURIBAKO_BACKGROUND_CHECK"] = "1" }
         if environment["LIVE_FIREBASE"] == nil { app.launchArguments = ["-useFirebaseEmulator"] }
         app.launch()
     }
@@ -54,8 +55,8 @@ final class FriendFlowTests: XCTestCase {
         app.buttons["フレンドに追加"].tap()
         XCTAssertTrue(app.buttons["Minamiさんを外す"].waitForExistence(timeout: 20))
         shoot("friend-2-added")
-        app.buttons["閉じる"].firstMatch.tap()
 
+        app.tabBars.buttons["つくった"].tap()
         app.buttons["箱を作る"].firstMatch.tap()
         let christmas = app.buttons["クリスマス"]
         XCTAssertTrue(christmas.waitForExistence(timeout: 10))
@@ -72,16 +73,22 @@ final class FriendFlowTests: XCTestCase {
     }
 
     func testStep3ReceiverGetsTheBox() throws {
-        try launch(isFirst: false)
-        // コードを入れなくても、開くだけで届く
+        try launch(isFirst: false, checksInBackground: true)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons.matching(NSPredicate(format: "label IN {'許可', 'Allow'}")).firstMatch
+        if allow.waitForExistence(timeout: 10) { allow.tap() }
+        // 閉じているあいだに届いて、通知が出る。押すと、その箱が目の前にある
+        XCUIDevice.shared.press(.home)
+        let gift = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Aoiさんからプレゼントが届きました'")).firstMatch
+        XCTAssertTrue(gift.waitForExistence(timeout: 30))
+        shoot("notification")
+        gift.tap()
         let card = app.descendants(matching: .any)["box-メリークリスマス"]
-        XCTAssertTrue(card.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["notice"].exists)
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
         sleep(1)
         shoot("friend-4-received")
         app.buttons["フレンド"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Aoiさんを外す"].waitForExistence(timeout: 10), "追加された側の一覧にも載る")
-        app.buttons["閉じる"].firstMatch.tap()
         leave()
     }
 
@@ -89,8 +96,7 @@ final class FriendFlowTests: XCTestCase {
         try launch(isFirst: false)
         app.tabBars.buttons["つくった"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["box-メリークリスマス"].waitForExistence(timeout: 10))
-        app.buttons["その他"].firstMatch.tap()
-        app.buttons["削除"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()

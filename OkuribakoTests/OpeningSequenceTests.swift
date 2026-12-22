@@ -38,8 +38,8 @@ struct OpeningSequenceTests {
     }
 
     @Test(arguments: [
-        (0.44, OpeningPhase.untie), (0.45, .slip), (0.95, .lift), (1.21, .hinge),
-        (1.86, .rise), (3.65, .rise), (3.66, .read), (60, .read),
+        (0.79, OpeningPhase.untie), (0.8, .slip), (1.8, .lift), (2.06, .hinge),
+        (2.71, .rise), (4.5, .rise), (4.51, .read), (60, .read),
     ])
     func followsTheTimeline(elapsed: Double, phase: OpeningPhase) {
         let sequence = OpeningSequence()
@@ -51,7 +51,7 @@ struct OpeningSequenceTests {
 
     // 思い出 6 枚で 4 秒のびる
     @Test(arguments: [
-        (1.85, OpeningPhase.hinge), (1.86, .memories), (5.85, .memories), (5.86, .rise), (7.65, .rise), (7.66, .read),
+        (2.7, OpeningPhase.hinge), (2.71, .memories), (6.7, .memories), (6.71, .rise), (8.5, .rise), (8.51, .read),
     ])
     func memoriesFloatBeforeTheLetter(elapsed: Double, phase: OpeningPhase) {
         let sequence = OpeningSequence()
@@ -69,16 +69,16 @@ struct OpeningSequenceTests {
         sequence.skipMemories(at: 0.5)
         #expect(sequence.phase == .charging, "思い出が浮かぶ前は効かない")
         sequence.tick(at: 1.2)
-        sequence.tick(at: 1.2 + 1.86 + 1)
+        sequence.tick(at: 1.2 + 2.71 + 1)
         #expect(sequence.phase == .memories)
         #expect(abs(sequence.memoryElapsed - 1) < 0.001)
-        sequence.skipMemories(at: 1.2 + 1.86 + 1)
+        sequence.skipMemories(at: 1.2 + 2.71 + 1)
         #expect(sequence.phase == .rise)
         #expect(abs(sequence.letterElapsed - 1.86) < 0.001)
-        sequence.tick(at: 1.2 + 1.86 + 1.5)
+        sequence.tick(at: 1.2 + 2.71 + 1.5)
         #expect(abs(sequence.memoryElapsed - 1) < 0.001, "飛ばしたあとは、その場で消える")
         #expect(abs(sequence.letterElapsed - 2.36) < 0.001)
-        sequence.tick(at: 1.2 + 1.86 + 1 + 1.81)
+        sequence.tick(at: 1.2 + 2.71 + 1 + 1.81)
         #expect(sequence.phase == .read)
     }
 
@@ -86,7 +86,7 @@ struct OpeningSequenceTests {
         let sequence = OpeningSequence()
         sequence.memoryCount = 6
         sequence.finish()
-        #expect(sequence.letterElapsed >= 3.66)
+        #expect(sequence.letterElapsed > 3.659)
     }
 
     @Test func openingWithoutHoldingSkipsTheRibbon() {
@@ -104,7 +104,7 @@ struct OpeningSequenceTests {
         #expect(sequence.elapsed == 0)
         sequence.replay(at: 100)
         sequence.tick(at: 101)
-        #expect(abs(sequence.elapsed - 1.95) < 0.001)
+        #expect(abs(sequence.elapsed - 2.8) < 0.001)
     }
 
     @Test func finishJumpsToReading() {

@@ -1,9 +1,36 @@
 import AuthenticationServices
 import SwiftUI
+import UserNotifications
+
+/// 通知のオン・オフ。オフに戻すのと、一度断ったあとのオンは、iOS の設定でしかできない
+private struct NotificationSection: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
+    @State private var status = UNAuthorizationStatus.notDetermined
+
+    var body: some View {
+        Section {
+            Toggle("プレゼントが届いたら知らせる", isOn: Binding(get: { status == .authorized }, set: { _ in Task { await change() } }))
+        } header: {
+            Text("通知")
+        } footer: {
+            Text("アプリを閉じていても、フレンドからの箱をお知らせします。確認のタイミングは iOS が決めるため、遅れることがあります。アプリを上にスワイプして終了すると、次に開くまで届きません。")
+        }
+        .task(id: scenePhase) { status = await GiftNotifier.status() }
+    }
+
+    private func change() async {
+        if status == .notDetermined {
+            await GiftNotifier.askPermission()
+            status = await GiftNotifier.status()
+        } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+            openURL(url)
+        }
+    }
+}
 
 /// 名前・アカウント・ユーザー ID と、チュートリアルの見直し
 struct SettingsView: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.authorizationController) private var authorizationController
     @Environment(FriendStore.self) private var friends
     @Environment(AccountStore.self) private var account
@@ -19,19 +46,16 @@ struct SettingsView: View {
                     AccountSection(runner: runner)
                     if account.isSignedIn && friends.profile != nil { UserIDSection(runner: runner) }
                 }
+                if account.isAvailable { NotificationSection() }
                 Section { Button("チュートリアルを見る", systemImage: "questionmark.circle") { isShowingTutorial = true } }
                 if account.isSignedIn { deleteSection }
             }
             .navigationTitle("設定")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
-                }
-            }
+            .warmForm()
             .errorAlert(runner)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .fullScreenCover(isPresented: $isShowingTutorial) { TutorialView { isShowingTutorial = false } }
     }
 

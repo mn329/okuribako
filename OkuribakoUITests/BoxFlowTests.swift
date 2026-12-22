@@ -54,8 +54,7 @@ final class BoxFlowTests: XCTestCase {
         shoot("send")
         app.buttons["閉じる"].firstMatch.tap()
 
-        app.buttons["その他"].firstMatch.tap()
-        app.buttons["削除"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
@@ -75,13 +74,12 @@ final class BoxFlowTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["開く"]
         // 結果の表示は 3 秒で消えるので、先に待つ。確認が出る環境では「開く」を押す
         let notice = app.staticTexts["notice"]
-        if !notice.waitForExistence(timeout: 3), allow.exists {
-            allow.tap()
-        }
+        var isShown = notice.waitForExistence(timeout: 3)
+        if !isShown, allow.exists { allow.tap() }
         // 結果はサーバーに聞くので、返事が遅いこともある
-        if !notice.exists { _ = notice.waitForExistence(timeout: 15) }
+        if !isShown { isShown = notice.waitForExistence(timeout: 15) }
         shoot("draft-notice")
-        XCTAssertTrue(notice.exists, "結果が見える")
+        XCTAssertTrue(isShown, "結果が見える")
         XCTAssertTrue(title.exists, "書きかけの画面が閉じていない")
         XCTAssertEqual(title.value as? String, "Draft")
 
@@ -105,6 +103,8 @@ final class BoxFlowTests: XCTestCase {
         shoot("template")
         title.tap()
         title.typeText("2026")
+        app.buttons["入力を終える"].tap()
+        app.swipeDown() // 入力中は、ことばの欄が上に寄っている
         app.buttons["誕生日"].tap()
         XCTAssertTrue((title.value as? String ?? "").contains("2026"))
         let message = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'お誕生日おめでとう'")).firstMatch
@@ -119,7 +119,8 @@ final class BoxFlowTests: XCTestCase {
         let title = app.textFields["タイトル"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
-        title.typeText("Color\n") // キーボードを閉じないと、なぞってもスクロールしない
+        title.typeText("Color")
+        app.buttons["入力を終える"].tap() // キーボードを閉じないと、なぞってもスクロールしない
         revealColors()
         for name in ["赤", "ピンク", "オレンジ", "金", "緑", "水色", "青", "紫", "シルバー", "黒"] {
             XCTAssertTrue(app.buttons[name].isHittable, name)
@@ -174,11 +175,11 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(app.textFields["タイトル"].waitForExistence(timeout: 5))
         let photos = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
         let done = app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch
+        app.swipeUp()
         app.descendants(matching: .any)["photo-picker"].firstMatch.tap()
         XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
         photos.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 20))
-        app.swipeUp()
 
         app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
         XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
@@ -249,8 +250,13 @@ final class BoxFlowTests: XCTestCase {
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
         // 一度許可していれば、確認は出ずにすぐ保存される。表示は 3 秒で消えるので、先に待つ
         let saved = app.staticTexts["写真に保存しました"]
-        if !saved.waitForExistence(timeout: 2), allow.exists { allow.tap() }
-        XCTAssertTrue(saved.waitForExistence(timeout: 10))
+        var isSaved = false
+        for _ in 0..<15 {
+            isSaved = saved.waitForExistence(timeout: 1)
+            if isSaved { break }
+            if allow.exists { allow.tap() }
+        }
+        XCTAssertTrue(isSaved)
         shoot("letter-4-saved")
     }
 
@@ -277,8 +283,7 @@ final class BoxFlowTests: XCTestCase {
         for title in ["Alpha", "Bravo", "Charlie"] { create(title) }
         app.swipeRight()
         assertCurrentBox(is: "Bravo")
-        app.buttons["その他"].firstMatch.tap()
-        app.buttons["削除"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
@@ -322,6 +327,7 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
         title.typeText("Photo")
+        app.buttons["入力を終える"].tap()
         app.descendants(matching: .any)["photo-picker"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 15))

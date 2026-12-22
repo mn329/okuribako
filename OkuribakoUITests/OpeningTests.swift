@@ -50,6 +50,7 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         title.tap()
         title.typeText("思い出の箱")
+        app.buttons["入力を終える"].tap()
         app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
         let photos = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
         XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))

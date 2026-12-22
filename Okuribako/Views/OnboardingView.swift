@@ -54,8 +54,6 @@ struct TutorialView: View {
             dots.padding(.vertical, 18)
             Button(action: next) { Text(page == .open ? "はじめる" : "つぎへ").frame(maxWidth: .infinity) }
                 .buttonStyle(.glassProminent)
-                .foregroundStyle(.black)
-                .tint(.white)
                 .controlSize(.large)
                 .padding(.horizontal, 32)
                 .padding(.bottom, 20)
@@ -64,11 +62,11 @@ struct TutorialView: View {
                 .disabled(page == .open && !isOpened)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { Color.night.ignoresSafeArea() }
-        .overlay { if page == .open && sequence.phase >= .hinge { EffectView(effect: .confetti, isOnLight: false).ignoresSafeArea() } }
+        .background { Color.paper.ignoresSafeArea() }
+        .overlay { if page == .open && sequence.phase >= .hinge { EffectView(effect: .confetti, isOnLight: true).ignoresSafeArea() } }
         .animation(.easeInOut(duration: 0.35), value: page)
         .animation(.easeInOut(duration: 0.35), value: isOpened)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 
     @ViewBuilder
@@ -105,7 +103,7 @@ struct TutorialView: View {
 
     private var dots: some View {
         HStack(spacing: 7) {
-            ForEach(Page.allCases, id: \.self) { Circle().fill(.white.opacity($0 == page ? 1 : 0.3)).frame(width: 7, height: 7) }
+            ForEach(Page.allCases, id: \.self) { Circle().fill(.primary.opacity($0 == page ? 1 : 0.3)).frame(width: 7, height: 7) }
         }
         .accessibilityHidden(true)
     }
@@ -131,6 +129,7 @@ private struct ProfileSetupView: View {
             }
             .navigationTitle("ユーザー設定")
             .navigationBarTitleDisplayMode(.inline)
+            .warmForm()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(friends.profile == nil ? "あとで" : "完了", action: onFinish).disabled(runner.isWorking)
@@ -138,6 +137,6 @@ private struct ProfileSetupView: View {
             }
             .errorAlert(runner)
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }

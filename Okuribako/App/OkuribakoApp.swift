@@ -34,7 +34,30 @@ struct OkuribakoApp: App {
                 .environment(store)
                 .environment(friends)
                 .environment(account)
+                #if DEBUG
+                .task {
+                    // シミュレータは裏での起動に対応していないので、閉じた直後に同じ処理を動かして確かめる
+                    guard Self.checksOnlyInBackground else { return }
+                    for await _ in NotificationCenter.default.notifications(named: UIApplication.didEnterBackgroundNotification) {
+                        let task = UIApplication.shared.beginBackgroundTask()
+                        await checkInbox()
+                        UIApplication.shared.endBackgroundTask(task)
+                    }
+                }
+                #endif
         }
+        .backgroundTask(.appRefresh(GiftNotifier.taskID)) { await checkInbox() }
+    }
+
+    #if DEBUG
+    static var checksOnlyInBackground: Bool { ProcessInfo.processInfo.environment["OKURIBAKO_BACKGROUND_CHECK"] != nil }
+    #endif
+
+    /// 閉じているあいだに iOS が起こしてくれたとき
+    private func checkInbox() async {
+        // 次の回を先に頼む。途中で止められても続くように
+        GiftNotifier.schedule()
+        if let senders = try? await friends.collect(into: store) { await GiftNotifier.notify(senders: senders) }
     }
 
     private static let onboardingKey = "isOnboarding"

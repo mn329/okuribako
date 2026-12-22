@@ -47,13 +47,14 @@ struct ReceiveView: View {
             }
             .navigationTitle("箱を受け取る")
             .navigationBarTitleDisplayMode(.inline)
+            .warmForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .presentationDetents([.medium, .large])
         .fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.okuribako]) { result in
             receive { try await store.importFile(at: result.get()) }

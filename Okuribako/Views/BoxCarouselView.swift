@@ -7,11 +7,8 @@ struct BoxCarouselView: View {
     let newBoxID: Box.ID?
     var onCreate: () -> Void
     var onReceive: () -> Void
-    var onFriends: () -> Void
-    var onSettings: () -> Void
 
     @Environment(BoxStore.self) private var store
-    @Environment(FriendStore.self) private var friends
     @State private var currentID: Box.ID?
     @State private var openingBox: Box?
     @State private var sendingBox: Box?
@@ -28,7 +25,7 @@ struct BoxCarouselView: View {
                 if boxes.isEmpty { emptyView } else { content }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.night)
+            .background(Color.paper)
             .toolbar { toolbar }
         }
         // 作った箱・届いた箱を、すぐ目の前に出す。このタブを初めて開くときにも効かせる
@@ -62,18 +59,10 @@ struct BoxCarouselView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
-        }
-        ToolbarSpacer(.fixed, placement: .topBarLeading)
-        ToolbarItem(placement: .topBarLeading) {
-            Button("設定", systemImage: "gearshape", action: onSettings)
-        }
-        if friends.isAvailable {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("フレンド", systemImage: "person.2", action: onFriends).badge(friends.requests.count)
+        if origin == .received {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
             }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         ToolbarItem(placement: .topBarTrailing) {
             Button("箱を作る", systemImage: "plus", action: onCreate)
@@ -114,6 +103,8 @@ struct BoxCarouselView: View {
                     ForEach(boxes) { box in
                         BoxCarouselItem(box: box, label: box.senderName.map { "\($0)さんから" } ?? label, now: now, isCurrent: box.id == current?.id) {
                             openingBox = box
+                        } onDelete: {
+                            deletingBox = box
                         }
                         .frame(width: cardWidth)
                         .scrollTransition { view, phase in
@@ -138,7 +129,7 @@ struct BoxCarouselView: View {
         HStack(spacing: 7) {
             ForEach(boxes) { box in
                 Circle()
-                    .fill(.white.opacity(box.id == current?.id ? 1 : 0.3))
+                    .fill(.primary.opacity(box.id == current?.id ? 1 : 0.3))
                     .frame(width: 7, height: 7)
             }
         }
@@ -146,20 +137,13 @@ struct BoxCarouselView: View {
         .accessibilityHidden(true)
     }
 
+    @ViewBuilder
     private var actions: some View {
-        GlassEffectContainer {
-            HStack(spacing: 12) {
-                if origin == .created {
-                    Button("送る", systemImage: "paperplane.fill") { sendingBox = current }
-                        .buttonStyle(.glass)
-                }
-                Menu("その他", systemImage: "ellipsis") {
-                    Button("削除", systemImage: "trash", role: .destructive) { deletingBox = current }
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
-            }
-            .controlSize(.large)
+        if origin == .created {
+            Button("この箱を送る", systemImage: "paperplane.fill") { sendingBox = current }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+                .accessibilityLabel("送る")
         }
     }
 
@@ -169,7 +153,7 @@ struct BoxCarouselView: View {
         } description: {
             Text("大切な日に開くメッセージ箱を作って、届けましょう。")
         } actions: {
-            Button("箱を作る", action: onCreate).buttonStyle(.glassProminent).foregroundStyle(.black)
+            Button("箱を作る", action: onCreate).buttonStyle(.glassProminent)
             Button("受け取る", action: onReceive).buttonStyle(.glass)
         }
     }
@@ -191,6 +175,7 @@ private struct BoxCarouselItem: View {
     let now: Date
     let isCurrent: Bool
     let onOpen: () -> Void
+    let onDelete: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShowingDate = false
@@ -228,6 +213,24 @@ private struct BoxCarouselItem: View {
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("box-\(box.title)")
+            .overlay(alignment: .topTrailing) {
+                // 隣の箱を間違えて消さないように、中央の箱にだけ出す
+                if isCurrent {
+                    Button(action: onDelete) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(.black.opacity(0.28), in: .circle)
+                            .frame(width: 48, height: 48)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(8)
+                    .accessibilityLabel("「\(box.title)」を削除")
+                }
+            }
+            .shadow(color: Color(hex: 0x8A4B3A).opacity(0.22), radius: 18, y: 10)
     }
 
     private func refuse() {
@@ -237,6 +240,16 @@ private struct BoxCarouselItem: View {
 
 extension Color {
     static let night = Color(hex: 0x0D0D10)
+    /// 一覧や設定の地の色
+    static let paper = Color(hex: 0xFFF6EC)
+    static let brand = Color(hex: 0xD42E4A)
+}
+
+extension View {
+    /// 標準の灰色の地を、温かい色に替える
+    func warmForm() -> some View {
+        scrollContentBackground(.hidden).background(Color.paper)
+    }
 }
 
 extension Binding where Value == Bool {

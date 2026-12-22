@@ -106,7 +106,6 @@ final class AccountFlowTests: XCTestCase {
         tap("Googleで続ける")
         tap("このアカウントに切り替える", timeout: 20)
         XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 30))
-        tap("閉じる")
         tap("フレンド")
         XCTAssertTrue(app.buttons["Aoiさんを承認"].waitForExistence(timeout: 20))
         shoot("request")
@@ -114,7 +113,6 @@ final class AccountFlowTests: XCTestCase {
         let friend = app.buttons["Aoiさんを外す"]
         XCTAssertTrue(friend.waitForExistence(timeout: 20))
 
-        tap("閉じる")
         tap("設定")
         tap("アカウントを削除")
         tap("本人確認をして削除")

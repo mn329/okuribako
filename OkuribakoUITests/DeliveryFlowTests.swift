@@ -22,12 +22,12 @@ final class DeliveryFlowTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10))
         title.tap()
         title.typeText("メリークリスマス")
+        app.buttons["入力を終える"].tap()
         app.descendants(matching: .any)["photo-picker"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20))
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 20))
-        app.swipeUp()
         app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
         let memories = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
         XCTAssertTrue(memories.firstMatch.waitForExistence(timeout: 20))

@@ -121,5 +121,5 @@ extension FormatStyle where Self == Date.FormatStyle {
 #Preview {
     BoxCardView(title: "3日後のおたのしみ", color: .green, status: .waiting(days: 3), label: "とどいた箱")
         .frame(width: 290, height: 440)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
 }

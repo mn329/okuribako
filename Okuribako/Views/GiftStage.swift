@@ -80,12 +80,12 @@ private struct HoldRing: View {
     var body: some View {
         ZStack {
             Ellipse()
-                .fill(RadialGradient(colors: [.black.opacity(0.6), .clear], center: .center, startRadius: 0, endRadius: 150))
+                .fill(RadialGradient(colors: [Color(hex: 0x8A4B3A).opacity(0.4), .clear], center: .center, startRadius: 0, endRadius: 150))
                 .scaleEffect(1.1)
-            Circle().stroke(.white.opacity(0.12), lineWidth: 4)
+            Circle().stroke(Color(hex: 0x8A4B3A).opacity(0.18), lineWidth: 4)
             Circle()
                 .trim(from: 0, to: progress)
-                .stroke(Color(hex: 0xFFE6A8), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                .stroke(Color(hex: 0xF5A623), style: StrokeStyle(lineWidth: 5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .shadow(color: Color(hex: 0xFFD36B), radius: 8)
         }

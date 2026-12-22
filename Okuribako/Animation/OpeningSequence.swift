@@ -13,14 +13,18 @@ enum OpeningPhase: Int, Comparable, Sendable {
 @Observable
 final class OpeningSequence {
     static let holdDuration: TimeInterval = 1.2
+    /// リボンがほどけて落ちきり、ふたが浮き始める
+    static let liftStart: TimeInterval = 1.8
 
     /// 長押しが完了してから、手紙（または思い出）が出てくるまで
-    private static let boxOpenedAt: TimeInterval = 1.86
+    private static let boxOpenedAt: TimeInterval = liftStart + 0.91
+    /// 手紙の動きは、リボンが 0.95 秒でほどけていたときの時刻で作ってある
+    private static let ribbonDelay: TimeInterval = liftStart - 0.95
     private static let letterDuration: TimeInterval = 1.8
 
     /// 長押しが完了してからの時刻
     private var timeline: [(start: TimeInterval, phase: OpeningPhase)] {
-        var timeline: [(TimeInterval, OpeningPhase)] = [(0, .untie), (0.45, .slip), (0.95, .lift), (1.21, .hinge)]
+        var timeline: [(TimeInterval, OpeningPhase)] = [(0, .untie), (0.8, .slip), (Self.liftStart, .lift), (Self.liftStart + 0.26, .hinge)]
         if memoryCount > 0 { timeline.append((Self.boxOpenedAt, .memories)) }
         let rise = Self.boxOpenedAt + memoryDuration
         return timeline + [(rise, .rise), (rise + Self.letterDuration, .read)]
@@ -37,7 +41,7 @@ final class OpeningSequence {
     /// 浮かぶ写真の枚数。0 なら、思い出の段階は無い
     var memoryCount = 0
     /// 手紙から見た時刻。思い出の分だけ遅れる
-    var letterElapsed: TimeInterval { elapsed - memoryDuration }
+    var letterElapsed: TimeInterval { elapsed - memoryDuration - Self.ribbonDelay }
     /// 思い出が浮かび始めてからの秒数
     var memoryElapsed: TimeInterval { max(0, (skippedAt ?? elapsed) - Self.boxOpenedAt) }
 
@@ -67,8 +71,8 @@ final class OpeningSequence {
         guard phase <= .charging else { return }
         pressedAt = nil
         holdProgress = 1
-        openedAt = time - 0.95
-        elapsed = 0.95
+        openedAt = time - Self.liftStart
+        elapsed = Self.liftStart
         phase = .lift
     }
 

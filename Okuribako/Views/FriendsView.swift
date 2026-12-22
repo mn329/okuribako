@@ -3,35 +3,24 @@ import SwiftUI
 /// フレンドの登録・追加・一覧
 struct FriendsView: View {
     /// リンクから開いたときの、相手のコード
-    var invitation: String?
-
-    @Environment(\.dismiss) private var dismiss
+    @Binding var invitation: String?
 
     var body: some View {
-        NavigationStack {
-            FriendsForm(invitation: invitation)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
-                    }
-                }
-        }
-        .preferredColorScheme(.dark)
+        NavigationStack { FriendsForm(invitation: $invitation) }
+            .preferredColorScheme(.light)
     }
 }
 
 struct FriendsForm: View {
-    var invitation: String?
+    @Binding var invitation: String?
 
     @Environment(FriendStore.self) private var friends
     @Environment(AccountStore.self) private var account
-    @State private var name = ""
     @State private var input = ""
     @State private var query = ""
     /// nil なら、まだ探していない
     @State private var results: [FoundUser]?
     @State private var runner = ActionRunner()
-    @State private var isRenaming = false
     @State private var isLeaving = false
     @State private var removing: Friend?
 
@@ -52,16 +41,16 @@ struct FriendsForm: View {
         }
         .navigationTitle("フレンド")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { if input.isEmpty, let invitation { input = ShareCode.display(invitation) } }
+        .warmForm()
+        .onChange(of: invitation, initial: true) { _, code in
+            guard let code else { return }
+            input = ShareCode.display(code)
+            invitation = nil
+        }
         // 相手が追加してくれた分を出す。通信できなければ、前の一覧のまま
         .task { try? await friends.refresh() }
         .refreshable { await runner.perform { try await friends.refresh() } }
         .errorAlert(runner)
-        .alert("名前を変える", isPresented: $isRenaming) {
-            TextField("名前", text: $name)
-            Button("変更") { runner.run { try await friends.rename(to: name) } }
-            Button("キャンセル", role: .cancel) {}
-        }
         .confirmationDialog(
             "\(removing?.name ?? "")さんを外しますか？",
             isPresented: Binding(presenting: $removing), titleVisibility: .visible, presenting: removing
@@ -85,10 +74,6 @@ struct FriendsForm: View {
                 .textSelection(.enabled)
                 .accessibilityIdentifier("friend-code")
             ShareLink(item: message(profile)) { Label("コードを共有", systemImage: "square.and.arrow.up") }
-            Button("名前を変える", systemImage: "pencil") {
-                name = profile.name
-                isRenaming = true
-            }
         } header: {
             Text("\(profile.name)さんのフレンドコード")
         } footer: {
@@ -122,7 +107,6 @@ struct FriendsForm: View {
                     Spacer()
                     Button("承認") { runner.run { try await friends.approve(person) } }
                         .buttonStyle(.borderedProminent)
-                        .foregroundStyle(.black)
                         .accessibilityLabel("\(person.name)さんを承認")
                     Button("断る") { runner.run { try await friends.decline(person) } }
                         .buttonStyle(.bordered)

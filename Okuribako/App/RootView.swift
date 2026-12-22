@@ -2,8 +2,10 @@ import GoogleSignIn
 import SwiftUI
 
 struct RootView: View {
+    private enum AppTab { case received, created, friends, settings }
+
     private enum SheetKind: String, Identifiable {
-        case create, receive, friends, settings
+        case create, receive
         var id: Self { self }
     }
 
@@ -14,7 +16,7 @@ struct RootView: View {
     @State var isOnboarding: Bool
     var onOnboarded: () -> Void
 
-    @State private var tab = BoxOrigin.received
+    @State private var tab = AppTab.received
     @State private var sheet: SheetKind?
     @State private var notice: String?
     @State private var newBoxID: Box.ID?
@@ -29,8 +31,15 @@ struct RootView: View {
             Tab("つくった", systemImage: "paperplane.fill", value: .created) {
                 carousel(.created)
             }
+            if friends.isAvailable {
+                Tab("フレンド", systemImage: "person.2.fill", value: .friends) {
+                    FriendsView(invitation: $invitation)
+                }
+                .badge(friends.requests.count)
+            }
+            Tab("設定", systemImage: "gearshape.fill", value: .settings) { SettingsView() }
         }
-        .tint(.white)
+        .tint(.brand)
         .accessibilityHidden(isOnboarding)
         // 届いたリンクを取りこぼさないように、一覧の上に重ねる
         .overlay {
@@ -39,27 +48,31 @@ struct RootView: View {
                     onOnboarded()
                     withAnimation { isOnboarding = false }
                 }
-                .tint(.white)
+                .tint(.brand)
                 .transition(.opacity)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .sheet(item: $sheet) { kind in
             switch kind {
             // 書いている途中に箱が届いても、結果が見えるようにする
             case .create: CreateBoxView { tab = .created }.overlay(alignment: .top) { noticeView }
             case .receive: ReceiveView(onReceived: announce)
-            case .friends: FriendsView(invitation: invitation).onDisappear { invitation = nil }.overlay(alignment: .top) { noticeView }
-            case .settings: SettingsView().overlay(alignment: .top) { noticeView }
             }
         }
         .onOpenURL(perform: open)
         .onChange(of: store.boxes.map(\.id)) { old, new in
-            if let added = new.last, !old.contains(added) { newBoxID = added }
+            guard let added = new.last, !old.contains(added) else { return }
+            newBoxID = added
+            // 閉じているあいだに届いた箱は、通知から開いたときに目の前に出す
+            if scenePhase != .active { tab = .received }
         }
-        // 書きかけの箱を閉じてから、フレンドの画面を出す
-        .onChange(of: sheet) { old, new in
-            if old == .create, new == nil, invitation != nil { sheet = .friends }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && friends.profile != nil { GiftNotifier.schedule() }
+        }
+        // 届く見込みができてから、通知の許可を求める
+        .task(id: friends.profile != nil && !isOnboarding) {
+            if friends.profile != nil, !isOnboarding, asksForNotifications { await GiftNotifier.askPermission() }
         }
         .task(id: scenePhase) {
             // 通知は送れないので、開いているあいだに取りに行く
@@ -78,7 +91,7 @@ struct RootView: View {
     }
 
     private func carousel(_ origin: BoxOrigin) -> some View {
-        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive }, onFriends: { sheet = .friends }, onSettings: { sheet = .settings })
+        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive })
     }
 
     @ViewBuilder
@@ -102,14 +115,16 @@ struct RootView: View {
         if let id = BoxLink.id(from: url) {
             // ウィジェットから。もう消した箱なら、一覧を開くだけ
             guard let box = store.boxes.first(where: { $0.id == id }) else { return }
-            tab = box.origin
+            tab = box.origin == .created ? .created : .received
             newBoxID = nil
             Task { newBoxID = id }
             return
         }
         if let code = ShareCode.friendCode(from: url), friends.isAvailable {
             invitation = code
-            if sheet != .create { sheet = .friends }
+            // 書きかけの箱は閉じない。閉じたあとにフレンドの画面が見える
+            if sheet == .receive { sheet = nil }
+            tab = .friends
             return
         }
         // 書きかけの箱は閉じない
@@ -131,12 +146,23 @@ struct RootView: View {
 
     /// フレンドから届いた箱を取り込む。通信できなければ false
     private func collect() async -> Bool {
+        #if DEBUG
+        if OkuribakoApp.checksOnlyInBackground { return true }
+        #endif
         do { try await account.restoreIfNeeded() } catch { return false }
         guard let senders = try? await friends.collect(into: store) else { return false }
         if let first = senders.first {
             let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"
-            show("\(names)から箱がとどきました")
+            show("\(names)からプレゼントが届きました")
         }
+        return true
+    }
+
+    /// UI テストでは、頼まれたときだけ確認を出す
+    private var asksForNotifications: Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["OKURIBAKO_TEST_STORE"] != nil { return OkuribakoApp.checksOnlyInBackground }
+        #endif
         return true
     }
 

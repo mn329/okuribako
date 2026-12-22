@@ -22,13 +22,14 @@ struct SendBoxView: View {
             }
             .navigationTitle("「\(box.title)」を送る")
             .navigationBarTitleDisplayMode(.inline)
+            .warmForm()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("閉じる", systemImage: "xmark", role: .close) { dismiss() }
                 }
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
         .presentationDetents([.medium, .large])
         .task {
             code = box.shareCode
@@ -64,13 +65,13 @@ struct SendBoxView: View {
                 .disabled(isDelivered || delivering != nil || isSending)
                 .accessibilityIdentifier("deliver-\(friend.name)")
             }
-            NavigationLink { FriendsForm() } label: {
+            NavigationLink { FriendsForm(invitation: .constant(nil)) } label: {
                 Label(friends.friends.isEmpty ? "フレンドを追加" : "フレンドの管理", systemImage: "person.badge.plus")
             }
         } header: {
             Text("フレンド")
         } footer: {
-            Text("相手がアプリを開くと「とどいた」に並びます。通知は届かないので、ひとこと伝えると確実です。")
+            Text("相手の「とどいた」に並びます。相手のアプリが閉じていると、通知が遅れることがあります。")
         }
     }
 
