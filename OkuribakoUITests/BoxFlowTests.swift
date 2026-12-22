@@ -77,8 +77,9 @@ final class BoxFlowTests: XCTestCase {
         let notice = app.staticTexts["notice"]
         if !notice.waitForExistence(timeout: 3), allow.exists {
             allow.tap()
-            _ = notice.waitForExistence(timeout: 5)
         }
+        // 結果はサーバーに聞くので、返事が遅いこともある
+        if !notice.exists { _ = notice.waitForExistence(timeout: 15) }
         shoot("draft-notice")
         XCTAssertTrue(notice.exists, "結果が見える")
         XCTAssertTrue(title.exists, "書きかけの画面が閉じていない")
@@ -246,8 +247,10 @@ final class BoxFlowTests: XCTestCase {
         shoot("letter-3-opened")
         app.buttons["カードを保存"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
-        if allow.waitForExistence(timeout: 5) { allow.tap() }
-        XCTAssertTrue(app.staticTexts["写真に保存しました"].waitForExistence(timeout: 10))
+        // 一度許可していれば、確認は出ずにすぐ保存される。表示は 3 秒で消えるので、先に待つ
+        let saved = app.staticTexts["写真に保存しました"]
+        if !saved.waitForExistence(timeout: 2), allow.exists { allow.tap() }
+        XCTAssertTrue(saved.waitForExistence(timeout: 10))
         shoot("letter-4-saved")
     }
 

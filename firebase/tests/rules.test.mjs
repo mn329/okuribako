@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 const HOUR = 3600 * 1000;
 let env, sender, receiver, stranger;
@@ -250,4 +250,102 @@ test("名前を変えたら、フレンドの一覧でも自分の名前だけ�
   await assertSucceeds(deleteDoc(friendRef(receiver, "sender", "receiver")));
   await assertSucceeds(deleteDoc(friendRef(receiver, "receiver", "sender")));
   await assertSucceeds(deleteDoc(codeRef(receiver)));
+});
+
+// MARK: アカウント・ユーザー ID・検索・申請
+
+const HANDLE = "minami_1225";
+const login = (uid, provider = "google.com") => env.authenticatedContext(uid, { firebase: { sign_in_provider: provider } }).firestore();
+const personRef = (db, uid) => doc(db, "people", uid);
+const handleRef = (db, handle = HANDLE) => doc(db, "handles", handle);
+const directoryRef = (db, handle = HANDLE) => doc(db, "directory", handle);
+const requestRef = (db, uid, from) => doc(db, "people", uid, "requests", from);
+const sentRef = (db, uid, to) => doc(db, "people", uid, "sent", to);
+const owned = (uid, name = "みなみ", extra = {}) => ({ ownerUid: uid, name, ...extra });
+
+test("自分の設定は、本人だけが見られて書ける", async () => {
+  await assertSucceeds(setDoc(personRef(receiver, "receiver"), { name: "みなみ", code: CODE, handle: HANDLE }));
+  await assertSucceeds(getDoc(personRef(receiver, "receiver")));
+  await assertFails(getDoc(personRef(sender, "receiver")));
+  await assertFails(setDoc(personRef(sender, "receiver"), { name: "x", code: CODE }));
+  await assertFails(setDoc(personRef(receiver, "receiver"), { name: "みなみ", code: CODE, mail: "x" }));
+  await assertSucceeds(deleteDoc(personRef(receiver, "receiver")));
+});
+
+test("ユーザー ID は早い者勝ちで、ログインした人だけが取れる", async () => {
+  const me = login("receiver"), other = login("sender", "apple.com"), guest = login("guest", "anonymous");
+  await assertFails(setDoc(handleRef(guest), owned("guest")));
+  await assertSucceeds(setDoc(handleRef(me), owned("receiver")));
+  await assertFails(setDoc(handleRef(other), owned("sender")));
+  await assertFails(deleteDoc(handleRef(other)));
+  await assertSucceeds(getDoc(handleRef(guest)));
+  await assertFails(getDocs(collection(other, "handles")));
+  for (const bad of ["abc", "Minami", "1minami", "mi-nami", "a".repeat(16)]) await assertFails(setDoc(handleRef(me, bad), owned("receiver")));
+  await assertSucceeds(updateDoc(handleRef(me), { name: "みなちゃん" }));
+  await assertSucceeds(deleteDoc(handleRef(me)));
+});
+
+test("検索に出せるのは自分の ID だけ。検索はログインした人が 10 件まで", async () => {
+  const me = login("receiver"), other = login("sender"), guest = login("guest", "anonymous");
+  const entry = owned("receiver", "みなみ", { grams: ["min", "ina"] });
+  await assertFails(setDoc(directoryRef(me), entry));
+  await setDoc(handleRef(me), owned("receiver"));
+  await assertSucceeds(setDoc(directoryRef(me), entry));
+  await assertFails(setDoc(directoryRef(other), { ...entry, ownerUid: "sender" }));
+  await assertFails(setDoc(directoryRef(me), { ...entry, grams: Array(121).fill("min") }));
+  const search = (db, count) => getDocs(query(collection(db, "directory"), where("grams", "array-contains", "min"), limit(count)));
+  await assertSucceeds(search(other, 10));
+  await assertFails(search(other, 11));
+  await assertFails(search(guest, 10));
+  await assertFails(getDocs(collection(other, "directory")));
+  await assertSucceeds(deleteDoc(directoryRef(me)));
+});
+
+const ask = (from, to, name = "おくり") => {
+  const db = login(from), batch = writeBatch(db);
+  batch.set(requestRef(db, to, from), { name });
+  batch.set(sentRef(db, from, to), { name: "相手" });
+  return batch.commit();
+};
+const approve = (uid, from) => {
+  const db = login(uid), batch = writeBatch(db);
+  batch.set(friendRef(db, uid, from), { name: "おくり", via: "approval", blocked: false });
+  batch.set(friendRef(db, from, uid), { name: "みなみ", via: "approval", blocked: false });
+  batch.delete(requestRef(db, uid, from));
+  return batch.commit();
+};
+
+test("申請を承認すると、お互いがフレンドになる", async () => {
+  await assertSucceeds(ask("sender", "receiver"));
+  await assertSucceeds(getDocs(collection(login("receiver"), "people", "receiver", "requests")));
+  await assertFails(getDocs(collection(login("someone"), "people", "receiver", "requests")));
+  // 承認されるまでは届けられない
+  await send(sender, Date.now() + HOUR);
+  await assertFails(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  await assertSucceeds(approve("receiver", "sender"));
+  await assertSucceeds(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  // もうフレンドなので、申請はできない
+  await assertFails(ask("sender", "receiver"));
+});
+
+test("申請されていないのに、承認したことにはできない", async () => {
+  await assertFails(approve("receiver", "sender"));
+  // 自分が申請しただけで、自分で承認することもできない
+  await ask("sender", "receiver");
+  await assertFails(approve("sender", "receiver"));
+  // 他の人の名前で申請できない
+  await assertFails(setDoc(requestRef(login("sender"), "receiver", "someone"), { name: "だれか" }));
+  await assertFails(ask("guest", "guest"));
+});
+
+test("匿名のままでは申請できず、外された人も申請できない。取り消しと却下はできる", async () => {
+  await assertFails(setDoc(requestRef(login("guest", "anonymous"), "receiver", "guest"), { name: "だれか" }));
+  await ask("sender", "receiver");
+  await assertSucceeds(deleteDoc(requestRef(login("sender"), "receiver", "sender")));
+  await ask("sender", "receiver");
+  await assertSucceeds(deleteDoc(requestRef(login("receiver"), "receiver", "sender")));
+  await ask("sender", "receiver");
+  await approve("receiver", "sender");
+  await updateDoc(friendRef(login("receiver"), "receiver", "sender"), { blocked: true });
+  await assertFails(ask("sender", "receiver"));
 });
