@@ -2,15 +2,19 @@ import SwiftUI
 
 struct RootView: View {
     private enum SheetKind: String, Identifiable {
-        case create, receive
+        case create, receive, friends
         var id: Self { self }
     }
 
     @Environment(BoxStore.self) private var store
+    @Environment(FriendStore.self) private var friends
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = BoxOrigin.received
     @State private var sheet: SheetKind?
     @State private var notice: String?
     @State private var newBoxID: Box.ID?
+    /// リンクで届いた、相手のフレンドコード
+    @State private var invitation: String?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -28,11 +32,23 @@ struct RootView: View {
             // 書いている途中に箱が届いても、結果が見えるようにする
             case .create: CreateBoxView { tab = .created }.overlay(alignment: .top) { noticeView }
             case .receive: ReceiveView(onReceived: announce)
+            case .friends: FriendsView(invitation: invitation).onDisappear { invitation = nil }.overlay(alignment: .top) { noticeView }
             }
         }
         .onOpenURL(perform: open)
         .onChange(of: store.boxes.map(\.id)) { old, new in
             if let added = new.last, !old.contains(added) { newBoxID = added }
+        }
+        // 書きかけの箱を閉じてから、フレンドの画面を出す
+        .onChange(of: sheet) { old, new in
+            if old == .create, new == nil, invitation != nil { sheet = .friends }
+        }
+        .task(id: scenePhase) {
+            // 通知は送れないので、開いているあいだに取りに行く
+            while scenePhase == .active && !Task.isCancelled {
+                await collect()
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
         .overlay(alignment: .top) { noticeView }
         .task(id: notice) {
@@ -44,7 +60,7 @@ struct RootView: View {
     }
 
     private func carousel(_ origin: BoxOrigin) -> some View {
-        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive })
+        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive }, onFriends: { sheet = .friends })
     }
 
     @ViewBuilder
@@ -71,6 +87,11 @@ struct RootView: View {
             Task { newBoxID = id }
             return
         }
+        if let code = ShareCode.friendCode(from: url), friends.isAvailable {
+            invitation = code
+            if sheet != .create { sheet = .friends }
+            return
+        }
         // 書きかけの箱は閉じない
         if sheet == .receive { sheet = nil }
         Task {
@@ -86,6 +107,13 @@ struct RootView: View {
                 show(userMessage(for: error))
             }
         }
+    }
+
+    /// フレンドから届いた箱を取り込む。通信できなければ、次の機会にやり直す
+    private func collect() async {
+        guard let senders = try? await friends.collect(into: store), let first = senders.first else { return }
+        let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"
+        show("\(names)から箱がとどきました")
     }
 
     private func announce(_ result: BoxStore.ImportResult) {

@@ -154,3 +154,100 @@ test("消せるのは送り主だけで、箱と中身をまとめて消せる",
   batch.delete(boxRef(sender));
   await assertSucceeds(batch.commit());
 });
+
+// MARK: フレンド。receiver がコードを渡し、sender が追加する
+
+const CODE = "FR2ENDAA", BOX = "K7QM3XPA";
+const codeRef = (db, code = CODE) => doc(db, "friendCodes", code);
+const friendRef = (db, uid, friend) => doc(db, "people", uid, "friends", friend);
+const inboxRef = (db, uid, code = BOX) => doc(db, "people", uid, "inbox", code);
+const entry = (name, extra = {}) => ({ name, via: CODE, blocked: false, ...extra });
+const publish = () => setDoc(codeRef(receiver), { ownerUid: "receiver", name: "うけとり" });
+
+function befriend(extra) {
+  const batch = writeBatch(sender);
+  batch.set(friendRef(sender, "sender", "receiver"), entry("うけとり"));
+  batch.set(friendRef(sender, "receiver", "sender"), entry("おくり", extra));
+  return batch.commit();
+}
+
+test("フレンドコードは、知っている人だけが引ける。一覧と横取りはできない", async () => {
+  await assertSucceeds(publish());
+  await assertSucceeds(getDoc(codeRef(sender)));
+  await assertFails(getDoc(codeRef(stranger)));
+  await assertFails(getDocs(collection(sender, "friendCodes")));
+  await assertFails(setDoc(codeRef(sender), { ownerUid: "sender", name: "横取り" }));
+  await assertFails(deleteDoc(codeRef(sender)));
+  await assertSucceeds(updateDoc(codeRef(receiver), { name: "新しい名前" }));
+});
+
+test("フレンドコードに、長すぎる名前や余計な項目は入れられない", async () => {
+  await assertFails(setDoc(codeRef(receiver), { ownerUid: "receiver", name: "" }));
+  await assertFails(setDoc(codeRef(receiver), { ownerUid: "receiver", name: "あ".repeat(21) }));
+  await assertFails(setDoc(codeRef(receiver), { ownerUid: "receiver", name: "名前", mail: "x" }));
+  await assertFails(setDoc(codeRef(receiver, "short"), { ownerUid: "receiver", name: "名前" }));
+});
+
+test("コードを知っていれば、1 回でお互いがフレンドになる", async () => {
+  await publish();
+  await assertSucceeds(befriend());
+  await assertSucceeds(getDocs(collection(receiver, "people", "receiver", "friends")));
+  // もう一度追加しても失敗しない
+  await assertSucceeds(befriend());
+});
+
+test("相手のコードを知らなければ、相手のフレンドになれない", async () => {
+  await publish();
+  await assertFails(befriend({ via: "ZZZZZZZZ" }));
+  await setDoc(codeRef(sender, "SENDERAA"), { ownerUid: "sender", name: "おくり" });
+  await assertFails(befriend({ via: "SENDERAA" }));
+  // 他の人になりすまして追加することもできない
+  await assertFails(setDoc(friendRef(sender, "receiver", "someone"), entry("だれか")));
+});
+
+test("フレンド一覧と届き物は、本人しか見られない", async () => {
+  await publish();
+  await befriend();
+  await assertFails(getDocs(collection(sender, "people", "receiver", "friends")));
+  await assertFails(getDoc(friendRef(sender, "receiver", "sender")));
+  await assertFails(getDocs(collection(sender, "people", "receiver", "inbox")));
+});
+
+test("フレンドには、自分の箱だけを届けられる", async () => {
+  await publish();
+  await send(sender, Date.now() + HOUR);
+  await assertFails(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  await befriend();
+  await assertSucceeds(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  await assertSucceeds(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  await assertFails(setDoc(inboxRef(sender, "receiver"), { from: "someone" }));
+  await assertFails(setDoc(inboxRef(sender, "receiver"), { from: "sender", note: "x" }));
+  await assertFails(setDoc(inboxRef(sender, "receiver", "NOBOXAAA"), { from: "sender" }));
+  // 受け取った箱を、自分のもののように転送できない
+  await assertFails(setDoc(inboxRef(receiver, "sender"), { from: "receiver" }));
+  await assertSucceeds(getDocs(collection(receiver, "people", "receiver", "inbox")));
+  await assertSucceeds(deleteDoc(inboxRef(receiver, "receiver")));
+});
+
+test("外された人は、届けることも、追加し直すことも、外されたことを消すこともできない", async () => {
+  await publish();
+  await send(sender, Date.now() + HOUR);
+  await befriend();
+  await assertSucceeds(updateDoc(friendRef(receiver, "receiver", "sender"), { blocked: true }));
+  await assertFails(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+  await assertFails(befriend());
+  await assertFails(deleteDoc(friendRef(sender, "receiver", "sender")));
+  // 外した本人は戻せる
+  await assertSucceeds(setDoc(friendRef(receiver, "receiver", "sender"), entry("おくり")));
+  await assertSucceeds(setDoc(inboxRef(sender, "receiver"), { from: "sender" }));
+});
+
+test("名前を変えたら、フレンドの一覧でも自分の名前だけを直せる。やめるときは消せる", async () => {
+  await publish();
+  await befriend();
+  await assertSucceeds(updateDoc(friendRef(receiver, "sender", "receiver"), { name: "新しい名前" }));
+  await assertFails(updateDoc(friendRef(receiver, "sender", "receiver"), { blocked: true }));
+  await assertSucceeds(deleteDoc(friendRef(receiver, "sender", "receiver")));
+  await assertSucceeds(deleteDoc(friendRef(receiver, "receiver", "sender")));
+  await assertSucceeds(deleteDoc(codeRef(receiver)));
+});

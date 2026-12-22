@@ -74,6 +74,53 @@ struct EmulatorTests {
         let content = BoxContent(message: "大きい", photoJPEG: Data(count: 800_000))
         await #expect(throws: DeliveryError.tooLarge) { try await Self.sender.sendNew(makeBox(), content: content) }
     }
+
+    @Test func friendsExchangeBoxesUntilRemoved() async throws {
+        let a = Self.sender, b = Self.receiver
+        let codeA = ShareCode.generate(), codeB = ShareCode.generate()
+        try await a.register(name: "あおい", code: codeA)
+        try await b.register(name: "みなみ", code: codeB)
+        await #expect(throws: DeliveryError.codeTaken) { try await a.register(name: "横取り", code: codeB) }
+        await #expect(throws: FriendError.notFound) { try await a.lookup(code: ShareCode.generate()) }
+
+        let friendB = try await a.lookup(code: codeB)
+        #expect(friendB.name == "みなみ")
+        try await a.add(friendB, code: codeB, myName: "あおい")
+        #expect(try await a.friends() == [friendB])
+        let friendA = try #require(try await b.friends().first)
+        #expect(friendA.name == "あおい")
+
+        // 追加した側にも、追加された側にも届けられる
+        let box = try await a.sendNew(makeBox(openDate: .now.addingTimeInterval(3600)), content: BoxContent(message: "まだ"))
+        try await a.notify(friendB, boxCode: box)
+        try await a.notify(friendB, boxCode: box)
+        #expect(try await b.inbox() == [InboxItem(code: box, from: friendA.id)])
+        // 届いても、中身は開ける日まで見られない
+        await #expect(throws: DeliveryError.notYetOpen) { try await b.fetchContent(for: b.receive(code: box)) }
+        try await b.clear(InboxItem(code: box, from: friendA.id))
+        #expect(try await b.inbox().isEmpty)
+        let reply = try await b.sendNew(makeBox(), content: BoxContent(message: "お返し"))
+        try await b.notify(friendA, boxCode: reply)
+        #expect(try await a.inbox().map(\.code) == [reply])
+
+        try await b.rename(to: "みなちゃん", for: [friendA])
+        #expect(try await a.friends().map(\.name) == ["みなちゃん"])
+
+        try await b.remove(friendA)
+        #expect(try await b.friends().isEmpty)
+        await #expect(throws: FriendError.refused) { try await a.notify(friendB, boxCode: box) }
+        await #expect(throws: FriendError.refused) { try await a.add(friendB, code: codeB, myName: "あおい") }
+        // 外した本人からなら、戻せる
+        try await b.add(friendA, code: codeA, myName: "みなみ")
+        try await a.notify(friendB, boxCode: box)
+
+        try await a.leave(code: codeA)
+        #expect(try await a.friends().isEmpty)
+        #expect(try await a.inbox().isEmpty)
+        #expect(try await b.friends().isEmpty)
+        await #expect(throws: FriendError.notFound) { try await b.lookup(code: codeA) }
+        try await b.leave(code: codeB)
+    }
 }
 
 /// エミュレータが無くても動く

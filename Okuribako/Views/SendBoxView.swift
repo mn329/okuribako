@@ -4,15 +4,19 @@ struct SendBoxView: View {
     let box: Box
 
     @Environment(BoxStore.self) private var store
+    @Environment(FriendStore.self) private var friends
     @Environment(\.dismiss) private var dismiss
     @State private var code: String?
     @State private var file: BoxFileTransfer?
     @State private var isSending = false
+    /// 届けている途中のフレンド
+    @State private var delivering: Friend.ID?
     @State private var errorMessage: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                if friends.isAvailable { friendSection }
                 if store.canDeliverByCode { codeSection }
                 fileSection
             }
@@ -31,9 +35,42 @@ struct SendBoxView: View {
             do { file = BoxFileTransfer(title: box.title, data: try store.exportFile(box)) } catch { errorMessage = userMessage(for: error) }
             // 送っている途中で閉じて、開き直したとき
             if store.isSending(box) { await send() }
+            try? await friends.refresh()
         }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    private var delivered: [Friend.ID] { store.boxes.first { $0.id == box.id }?.deliveredTo ?? [] }
+
+    private var friendSection: some View {
+        Section {
+            ForEach(friends.friends) { friend in
+                let isDelivered = delivered.contains(friend.id)
+                Button { Task { await deliver(to: friend) } } label: {
+                    HStack {
+                        Label(friend.name, systemImage: "person.crop.circle.fill")
+                        Spacer()
+                        if delivering == friend.id {
+                            ProgressView()
+                        } else if isDelivered {
+                            Label("届けました", systemImage: "checkmark").font(.subheadline).foregroundStyle(.secondary)
+                        } else {
+                            Text("届ける")
+                        }
+                    }
+                }
+                .disabled(isDelivered || delivering != nil || isSending)
+                .accessibilityIdentifier("deliver-\(friend.name)")
+            }
+            NavigationLink { FriendsForm() } label: {
+                Label(friends.friends.isEmpty ? "フレンドを追加" : "フレンドの管理", systemImage: "person.badge.plus")
+            }
+        } header: {
+            Text("フレンド")
+        } footer: {
+            Text("相手がアプリを開くと「とどいた」に並びます。通知は届かないので、ひとこと伝えると確実です。")
         }
     }
 
@@ -57,7 +94,7 @@ struct SendBoxView: View {
                         if isSending { Spacer(); ProgressView() }
                     }
                 }
-                .disabled(isSending)
+                .disabled(isSending || delivering != nil)
             }
         } header: {
             Text("コード")
@@ -86,6 +123,18 @@ struct SendBoxView: View {
         アプリの「受け取る」でコード \(ShareCode.display(code)) を入力してください
         \(ShareCode.link(for: code).absoluteString)
         """
+    }
+
+    private func deliver(to friend: Friend) async {
+        delivering = friend.id
+        defer { delivering = nil }
+        do {
+            try await friends.deliver(box, to: friend, from: store)
+        } catch {
+            errorMessage = userMessage(for: error)
+        }
+        // 知らせられなくても、箱が送れていればコードで渡せる
+        code = store.boxes.first { $0.id == box.id }?.shareCode
     }
 
     private func send() async {

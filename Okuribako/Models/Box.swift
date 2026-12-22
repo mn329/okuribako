@@ -32,6 +32,10 @@ struct Box: Identifiable, Codable, Hashable, Sendable {
     var sourceID: UUID?
     /// 手紙の見た目。前の版で保存した箱と、まだ中身が届いていない箱には無い
     var letter: LetterStyle?
+    /// フレンドから届いた箱の、送り主の名前
+    var senderName: String?
+    /// この箱を届けたフレンドの id
+    var deliveredTo: [String]?
 }
 
 extension Box {

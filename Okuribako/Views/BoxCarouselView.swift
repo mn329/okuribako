@@ -7,8 +7,10 @@ struct BoxCarouselView: View {
     let newBoxID: Box.ID?
     var onCreate: () -> Void
     var onReceive: () -> Void
+    var onFriends: () -> Void
 
     @Environment(BoxStore.self) private var store
+    @Environment(FriendStore.self) private var friends
     @State private var currentID: Box.ID?
     @State private var openingBox: Box?
     @State private var sendingBox: Box?
@@ -29,6 +31,12 @@ struct BoxCarouselView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
+                }
+                if friends.isAvailable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("フレンド", systemImage: "person.2", action: onFriends)
+                    }
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("箱を作る", systemImage: "plus", action: onCreate)
@@ -96,7 +104,7 @@ struct BoxCarouselView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 14) {
                     ForEach(boxes) { box in
-                        BoxCarouselItem(box: box, label: label, now: now, isCurrent: box.id == current?.id) {
+                        BoxCarouselItem(box: box, label: box.senderName.map { "\($0)さんから" } ?? label, now: now, isCurrent: box.id == current?.id) {
                             openingBox = box
                         }
                         .frame(width: cardWidth)

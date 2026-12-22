@@ -5,44 +5,38 @@ import WidgetKit
 @main
 struct OkuribakoApp: App {
     @State private var store: BoxStore
+    @State private var friends: FriendStore
 
     init() {
-        let store = Self.makeStore()
+        let delivery = FirebaseBootstrap.start()
+        let (persistence, defaults) = Self.storage()
+        let store = BoxStore(
+            persistence: persistence, defaults: defaults, now: { .now }, delivery: delivery, onChange: Self.updateWidget
+        )
         // 最初の描画より前に入れて、「まだ箱がありません」が一瞬見えるのを防ぐ
         store.seedIfNeeded()
         // アプリを更新した直後など、まだ渡していないとき
         Self.updateWidget(store.boxes)
         _store = State(initialValue: store)
+        _friends = State(initialValue: FriendStore(service: delivery, defaults: defaults))
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(store)
+                .environment(friends)
         }
     }
 
-    private static func makeStore() -> BoxStore {
-        let delivery = FirebaseBootstrap.start()
+    private static func storage() -> (BoxPersistence, UserDefaults) {
         #if DEBUG
         // UI テストは、毎回まっさらな保存先で始める
         if let name = ProcessInfo.processInfo.environment["OKURIBAKO_TEST_STORE"] {
-            return BoxStore(
-                persistence: BoxPersistence(directory: .temporaryDirectory.appending(path: name)),
-                defaults: UserDefaults(suiteName: name)!,
-                now: { .now },
-                delivery: delivery,
-                onChange: updateWidget
-            )
+            return (BoxPersistence(directory: .temporaryDirectory.appending(path: name)), UserDefaults(suiteName: name)!)
         }
         #endif
-        return BoxStore(
-            persistence: BoxPersistence(directory: .applicationSupportDirectory),
-            defaults: .standard,
-            now: { .now },
-            delivery: delivery,
-            onChange: updateWidget
-        )
+        return (BoxPersistence(directory: .applicationSupportDirectory), .standard)
     }
 
     private static func updateWidget(_ boxes: [Box]) {

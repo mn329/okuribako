@@ -25,8 +25,16 @@ enum ShareCode {
         URL(string: "okuribako://receive/\(code)")!
     }
 
-    static func code(from url: URL) -> String? {
-        guard url.scheme == "okuribako", url.host() == "receive" else { return nil }
+    static func friendLink(for code: String) -> URL {
+        URL(string: "okuribako://friend/\(code)")!
+    }
+
+    static func code(from url: URL) -> String? { code(from: url, host: "receive") }
+
+    static func friendCode(from url: URL) -> String? { code(from: url, host: "friend") }
+
+    private static func code(from url: URL, host: String) -> String? {
+        guard url.scheme == "okuribako", url.host() == host else { return nil }
         return normalize(url.lastPathComponent)
     }
 }

@@ -10,7 +10,7 @@ enum FirebaseBootstrap {
         plist?["BUNDLE_ID"] as? String == bundleID
     }
 
-    @MainActor static func start() -> (any BoxDelivery)? {
+    @MainActor static func start() -> FirestoreDelivery? {
         #if DEBUG
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return nil }
         if ProcessInfo.processInfo.arguments.contains("-useFirebaseEmulator") { return emulator() }
@@ -39,7 +39,8 @@ enum FirebaseBootstrap {
         let auth = Auth.auth(app: app)
         auth.useEmulator(withHost: "127.0.0.1", port: authPort)
         // エミュレータは起動のたびに利用者を忘れるので、前回のログインは使えない
-        try? auth.signOut()
+        // （2 台通しの確認で、同じ利用者のまま起動し直すときだけ残す）
+        if ProcessInfo.processInfo.environment["OKURIBAKO_KEEP_LOGIN"] == nil { try? auth.signOut() }
         let firestore = Firestore.firestore(app: app)
         let settings = FirestoreSettings()
         settings.host = "127.0.0.1:\(firestorePort)"

@@ -115,6 +115,10 @@ final class BoxStore {
         try update(box.id) { $0.openedAt = $0.openedAt ?? now() }
     }
 
+    func markDelivered(_ box: Box, to friendID: String) throws {
+        try update(box.id) { $0.deliveredTo = ($0.deliveredTo ?? []).filter { $0 != friendID } + [friendID] }
+    }
+
     func photoURL(for box: Box, thumbnail: Bool) -> URL? {
         (thumbnail ? box.thumbFileName : box.photoFileName).map(persistence.photoURL)
     }
@@ -186,10 +190,11 @@ final class BoxStore {
     }
 
     /// 箱の外側だけを受け取る。中身は開けるときに取りに行く
-    func receive(code: String) async throws -> ImportResult {
+    func receive(code: String, from senderName: String? = nil) async throws -> ImportResult {
         guard let delivery else { throw DeliveryError.unavailable }
         if let existing = received(where: { $0.shareCode == code }) { return .duplicate(existing.id) }
-        let box = try await delivery.receive(code: code)
+        var box = try await delivery.receive(code: code)
+        box.senderName = senderName
         if let existing = received(where: { $0.shareCode == code }) { return .duplicate(existing.id) }
         try add(box, photo: nil)
         return .added(box.id)

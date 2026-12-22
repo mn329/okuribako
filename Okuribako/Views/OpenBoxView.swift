@@ -76,7 +76,7 @@ struct OpenBoxView: View {
     private var boxStage: some View {
         VStack(spacing: 0) {
             VStack(spacing: 4) {
-                Text(box.origin == .received ? "とどいた箱" : "つくった箱")
+                Text(box.senderName.map { "\($0)さんから" } ?? (box.origin == .received ? "とどいた箱" : "つくった箱"))
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                 Text(box.title)

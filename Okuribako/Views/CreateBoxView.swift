@@ -218,14 +218,15 @@ struct CreateBoxView: View {
 
     @ViewBuilder
     private var photoRow: some View {
+        let isLoading = isLoadingPhoto, hasPhoto = photo != nil
         PhotosPicker(selection: $pickerItem, matching: .images) {
             HStack {
                 Text("メインの写真").foregroundStyle(.white)
                 Spacer()
-                if isLoadingPhoto {
+                if isLoading {
                     ProgressView()
                 } else {
-                    Text(photo == nil ? "選択" : "変更")
+                    Text(hasPhoto ? "変更" : "選択")
                 }
             }
         }
@@ -244,14 +245,15 @@ struct CreateBoxView: View {
 
     @ViewBuilder
     private var memoryRow: some View {
+        let isLoading = isLoadingMemories, count = memories.count
         PhotosPicker(selection: $memoryItems, maxSelectionCount: BoxContent.maxMemories, selectionBehavior: .ordered, matching: .images) {
             HStack {
                 Text("思い出の写真").foregroundStyle(.white)
                 Spacer()
-                if isLoadingMemories {
+                if isLoading {
                     ProgressView()
                 } else {
-                    Text(memories.isEmpty ? "\(BoxContent.maxMemories)枚まで" : "\(memories.count) / \(BoxContent.maxMemories)枚")
+                    Text(count == 0 ? "\(BoxContent.maxMemories)枚まで" : "\(count) / \(BoxContent.maxMemories)枚")
                 }
             }
         }

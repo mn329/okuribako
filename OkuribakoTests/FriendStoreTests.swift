@@ -1,0 +1,183 @@
+import Foundation
+import Testing
+@testable import Okuribako
+
+/// サーバーの代わり。`me` を変えると別の利用者になる
+@MainActor
+final class FakeFriendServer {
+    var codes: [String: Friend] = [:]
+    var lists: [String: [String: (name: String, blocked: Bool)]] = [:]
+    var inboxes: [String: [InboxItem]] = [:]
+    var requests = 0
+}
+
+@MainActor
+final class FakeFriendService: FriendService {
+    let server: FakeFriendServer
+    let me: String
+    var losesReply = false
+
+    init(_ server: FakeFriendServer, me: String) {
+        self.server = server
+        self.me = me
+    }
+
+    func register(name: String, code: String) async throws {
+        server.requests += 1
+        if let owner = server.codes[code]?.id, owner != me { throw DeliveryError.codeTaken }
+        server.codes[code] = Friend(id: me, name: name)
+        if losesReply { throw DeliveryError.offline }
+    }
+    func rename(to name: String, for friends: [Friend]) async throws {
+        for friend in friends { server.lists[friend.id]?[me]?.name = name }
+    }
+    func lookup(code: String) async throws -> Friend {
+        guard let friend = server.codes[code] else { throw FriendError.notFound }
+        return friend
+    }
+    func add(_ friend: Friend, code: String, myName: String) async throws {
+        if server.lists[friend.id]?[me]?.blocked == true { throw FriendError.refused }
+        server.lists[friend.id, default: [:]][me] = (myName, false)
+        server.lists[me, default: [:]][friend.id] = (friend.name, false)
+    }
+    func remove(_ friend: Friend) async throws { server.lists[me]?[friend.id]?.blocked = true }
+    func friends() async throws -> [Friend] {
+        (server.lists[me] ?? [:]).filter { !$0.value.blocked }.map { Friend(id: $0.key, name: $0.value.name) }
+    }
+    func notify(_ friend: Friend, boxCode: String) async throws {
+        guard server.lists[friend.id]?[me]?.blocked == false else { throw FriendError.refused }
+        server.inboxes[friend.id, default: []].append(InboxItem(code: boxCode, from: me))
+    }
+    func inbox() async throws -> [InboxItem] {
+        server.requests += 1
+        return server.inboxes[me] ?? []
+    }
+    func clear(_ item: InboxItem) async throws { server.inboxes[me]?.removeAll { $0 == item } }
+    func leave(code: String) async throws {
+        server.codes[code] = nil
+        server.lists[me] = nil
+    }
+}
+
+@MainActor
+struct FriendStoreTests {
+    let server = FakeFriendServer()
+    let delivery = FakeDelivery()
+    let mine = StoreFixture(), theirs = StoreFixture()
+
+    private func store(_ fixture: StoreFixture, me: String) -> FriendStore {
+        FriendStore(service: FakeFriendService(server, me: me), defaults: fixture.defaults)
+    }
+
+    private func pair() async throws -> (a: FriendStore, b: FriendStore) {
+        let a = store(mine, me: "a"), b = store(theirs, me: "b")
+        try await a.join(name: "あおい")
+        try await b.join(name: " みなみ ")
+        try await a.add(code: #require(b.profile?.code))
+        return (a, b)
+    }
+
+    @Test func addingOnceMakesBothFriends() async throws {
+        let (a, b) = try await pair()
+        #expect(a.friends == [Friend(id: "b", name: "みなみ")])
+        try await b.refresh()
+        #expect(b.friends == [Friend(id: "a", name: "あおい")])
+        // 次に起動しても残っている
+        let relaunched = store(mine, me: "a")
+        #expect(relaunched.friends == a.friends)
+        #expect(relaunched.profile == a.profile)
+    }
+
+    @Test func aBoxReachesTheFriendOnce() async throws {
+        let (a, b) = try await pair()
+        let sent = mine.makeStore(delivery: delivery), received = theirs.makeStore(delivery: delivery)
+        try sent.add(makeBox(title: "贈り物"), photo: nil)
+        try await a.deliver(sent.boxes[0], to: a.friends[0], from: sent)
+        #expect(sent.boxes[0].deliveredTo == ["b"])
+
+        #expect(try await b.collect(into: received) == ["あおい"])
+        #expect(received.boxes.map(\.title) == ["贈り物"])
+        #expect(received.boxes[0].senderName == "あおい")
+        #expect(try await b.collect(into: received).isEmpty)
+        #expect(received.boxes.count == 1)
+    }
+
+    /// 消された箱が混ざっていても、ほかの箱は届く。通信できないときは残しておく
+    @Test func badItemsDoNotBlockTheOthers() async throws {
+        let (a, b) = try await pair()
+        let sent = mine.makeStore(delivery: delivery), received = theirs.makeStore(delivery: delivery)
+        for title in ["消す箱", "残る箱"] {
+            try sent.add(makeBox(title: title), photo: nil)
+            try await a.deliver(sent.boxes.last!, to: a.friends[0], from: sent)
+        }
+        try await sent.delete(sent.boxes[0])
+        delivery.failure = .offline
+        #expect(try await b.collect(into: received).isEmpty)
+        #expect(server.inboxes["b"]?.count == 2)
+        delivery.failure = nil
+        #expect(try await b.collect(into: received) == ["あおい"])
+        #expect(received.boxes.map(\.title) == ["残る箱"])
+        #expect(server.inboxes["b"]?.isEmpty == true)
+    }
+
+    @Test func removedFriendsCannotSendOrComeBack() async throws {
+        let (a, b) = try await pair()
+        let sent = mine.makeStore(delivery: delivery), received = theirs.makeStore(delivery: delivery)
+        try sent.add(makeBox(), photo: nil)
+        try await a.deliver(sent.boxes[0], to: a.friends[0], from: sent)
+        try await b.refresh()
+        try await b.remove(b.friends[0])
+        #expect(b.friends.isEmpty)
+        // 外す前に届いていた分も受け取らない
+        #expect(try await b.collect(into: received).isEmpty)
+        #expect(received.boxes.isEmpty)
+        await #expect(throws: FriendError.refused) { try await a.deliver(sent.boxes[0], to: a.friends[0], from: sent) }
+        // 箱は送れているので、コードでは渡せる
+        #expect(sent.boxes[0].shareCode != nil)
+        await #expect(throws: FriendError.refused) { try await a.add(code: #require(b.profile?.code)) }
+    }
+
+    /// 使わない人の端末からは、何も送らない
+    @Test func staysQuietUntilJoined() async throws {
+        let a = store(mine, me: "a")
+        #expect(try await a.collect(into: mine.makeStore(delivery: delivery)).isEmpty)
+        try await a.refresh()
+        #expect(server.requests == 0)
+    }
+
+    @Test func retryingKeepsTheSameCode() async throws {
+        let service = FakeFriendService(server, me: "a")
+        service.losesReply = true
+        let a = FriendStore(service: service, defaults: mine.defaults)
+        await #expect(throws: DeliveryError.offline) { try await a.join(name: "あおい") }
+        #expect(a.profile == nil)
+        service.losesReply = false
+        try await a.join(name: "あおい")
+        #expect(server.codes.count == 1)
+    }
+
+    @Test func renamesEverywhereAndLeaves() async throws {
+        let (a, b) = try await pair()
+        try await a.rename(to: "あおちゃん")
+        try await b.refresh()
+        #expect(b.friends.map(\.name) == ["あおちゃん"])
+        try await a.leave()
+        #expect(a.profile == nil && a.friends.isEmpty)
+        #expect(server.codes.count == 1)
+    }
+
+    @Test func rejectsBadInput() async throws {
+        let (a, _) = try await pair()
+        await #expect(throws: FriendError.isSelf) { try await a.add(code: #require(a.profile?.code)) }
+        await #expect(throws: FriendError.notFound) { try await a.add(code: "ZZZZZZZZ") }
+        await #expect(throws: FriendError.invalidName) { try await a.rename(to: "  ") }
+        await #expect(throws: FriendError.invalidName) { try await a.rename(to: String(repeating: "あ", count: 21)) }
+    }
+
+    @Test func friendLinksAreNotBoxLinks() throws {
+        let url = ShareCode.friendLink(for: "K7QM3XPA")
+        #expect(ShareCode.friendCode(from: url) == "K7QM3XPA")
+        #expect(ShareCode.code(from: url) == nil)
+        #expect(ShareCode.friendCode(from: ShareCode.link(for: "K7QM3XPA")) == nil)
+    }
+}

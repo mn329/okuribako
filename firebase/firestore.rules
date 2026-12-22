@@ -29,5 +29,63 @@ service cloud.firestore {
         allow delete: if request.auth != null && (resource == null || isOwner(resource.data));
       }
     }
+
+    function isName(name) {
+      return name is string && name.size() > 0 && name.size() <= 20;
+    }
+
+    // フレンドコード。渡した相手だけが、名前と利用者 ID を引ける（一覧は不可）
+    match /friendCodes/{code} {
+      function isValid() {
+        return isOwner(request.resource.data)
+          && request.resource.data.keys().hasOnly(['ownerUid', 'name'])
+          && isName(request.resource.data.name);
+      }
+
+      allow get: if request.auth != null;
+      allow create: if code.matches('[A-HJ-NP-Z2-9]{8}') && isValid();
+      allow update: if isOwner(resource.data) && isValid();
+      allow delete: if isOwner(resource.data);
+    }
+
+    match /people/{uid} {
+      function isMe() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      // uid のフレンド一覧。外した相手は、消さずに blocked にする（消すと、手元のコードで追加し直せてしまう）
+      match /friends/{friend} {
+        function isValid() {
+          return request.resource.data.keys().hasOnly(['name', 'via', 'blocked'])
+            && isName(request.resource.data.name)
+            && request.resource.data.via is string && request.resource.data.via.size() == 8
+            && request.resource.data.blocked is bool;
+        }
+        function isFriend() {
+          return request.auth != null && request.auth.uid == friend && friend != uid;
+        }
+        // uid のコードを知っている証拠
+        function knowsCode() {
+          return get(/databases/$(database)/documents/friendCodes/$(request.resource.data.via)).data.ownerUid == uid;
+        }
+
+        allow read, delete: if isMe();
+        allow create, update: if isMe() && friend != uid && isValid();
+        allow create: if isFriend() && isValid() && !request.resource.data.blocked && knowsCode();
+        allow update: if isFriend() && isValid() && !resource.data.blocked && !request.resource.data.blocked
+          && (request.resource.data.via == resource.data.via || knowsCode());
+        allow delete: if isFriend() && !resource.data.blocked;
+      }
+
+      // uid に届いた箱のコード。フレンドが、自分の箱だけを置ける
+      match /inbox/{code} {
+        allow read, delete: if isMe();
+        allow create, update: if request.auth != null
+          && request.resource.data.keys().hasOnly(['from'])
+          && request.resource.data.from == request.auth.uid
+          && !get(/databases/$(database)/documents/people/$(uid)/friends/$(request.auth.uid)).data.blocked
+          && isOwner(get(/databases/$(database)/documents/boxes/$(code)).data);
+      }
+    }
   }
 }
