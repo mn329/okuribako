@@ -114,7 +114,7 @@ struct BoxCardView: View {
 extension FormatStyle where Self == Date.FormatStyle {
     /// 「12月25日」
     static var monthDay: Date.FormatStyle {
-        Date.FormatStyle(locale: Locale(identifier: "ja_JP")).month(.defaultDigits).day()
+        Date.FormatStyle(locale: Locale(identifier: "ja_JP")).month(.wide).day()
     }
 }
 

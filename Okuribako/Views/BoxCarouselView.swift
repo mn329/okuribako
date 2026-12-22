@@ -67,7 +67,7 @@ struct BoxCarouselView: View {
             Text("おくりばこ")
                 .font(.system(.largeTitle, design: .serif, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text("\(label) \(boxes.count)つ・左右にスワイプ")
+            Text("\(label) \(boxes.count)つ" + (boxes.count > 1 ? "・左右にスワイプ" : ""))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
@@ -139,7 +139,7 @@ struct BoxCarouselView: View {
         } description: {
             Text("大切な日に開くメッセージ箱を作って、届けましょう。")
         } actions: {
-            Button("箱を作る", action: onCreate).buttonStyle(.glassProminent)
+            Button("箱を作る", action: onCreate).buttonStyle(.glassProminent).foregroundStyle(.black)
             Button("受け取る", action: onReceive).buttonStyle(.glass)
         }
     }

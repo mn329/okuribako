@@ -96,6 +96,7 @@ struct CreateBoxView: View {
                 }
             }
         }
+        .accessibilityIdentifier("photo-picker")
         if photo != nil {
             Button("写真を外す", role: .destructive) {
                 pickerItem = nil

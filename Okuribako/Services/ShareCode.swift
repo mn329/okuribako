@@ -1,11 +1,32 @@
 import Foundation
 
+/// 相手に伝える 8 桁のコード。読み間違えやすい I・O・0・1 は使わない
 enum ShareCode {
+    static let alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    static let length = 8
+
+    static func generate() -> String {
+        String((0..<length).map { _ in alphabet.randomElement()! })
+    }
+
+    /// 小文字・空白・ハイフンの違いを吸収する。コードとしてあり得なければ nil
     static func normalize(_ input: String) -> String? {
-        input.uppercased().replacing("-", with: "")
+        let ignored: Set<Character> = ["-", "ー", "−", "–", "—", "－"]
+        let code = input.uppercased().filter { !$0.isWhitespace && !ignored.contains($0) }
+        guard code.count == length, code.allSatisfy(alphabet.contains) else { return nil }
+        return code
     }
 
     static func display(_ code: String) -> String {
         "\(code.prefix(4))-\(code.dropFirst(4))"
+    }
+
+    static func link(for code: String) -> URL {
+        URL(string: "okuribako://receive/\(code)")!
+    }
+
+    static func code(from url: URL) -> String? {
+        guard url.scheme == "okuribako", url.host() == "receive" else { return nil }
+        return normalize(url.lastPathComponent)
     }
 }

@@ -80,6 +80,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mn329.okuribako.tests
         GENERATE_INFOPLIST_FILE: "YES"
+  OkuribakoUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [OkuribakoUITests]
+    dependencies:
+      - target: Okuribako
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mn329.okuribako.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
 schemes:
   Okuribako:
     build:
@@ -88,3 +98,11 @@ schemes:
         OkuribakoTests: [test]
     test:
       targets: [OkuribakoTests]
+  # 画面を実際に操作する確認。時間がかかるので単体テストとは分ける
+  OkuribakoUITests:
+    build:
+      targets:
+        Okuribako: all
+        OkuribakoUITests: [test]
+    test:
+      targets: [OkuribakoUITests]
