@@ -16,7 +16,7 @@
 - 状態管理は `@Observable`。`ObservableObject` は使わない
 - アプリの外部パッケージは Firebase iOS SDK のみ（FirebaseAuth, FirebaseFirestore）。Spark プラン、Cloud Storage は使わない
 - Bundle ID と UTType は `com.mn329.okuribako`、URL scheme は `okuribako`
-- 案1・案3 の要素（リスト行、グリッド、丸いバッジ、タップ開封）は混ぜない
+- 案1・案3 の要素（リスト行、グリッド、丸いバッジ、タップで跳ねて開く演出）は混ぜない。カードのタップは開封画面への移動だけに使う
 - `GoogleService-Info.plist`、Team ID、個人の写真、メールアドレスをコミットしない
 - plist が無くてもビルド・起動でき、ファイル経由で動く
 - firebase コマンドには毎回 `--project <okuribako の ID>` を付ける。CLI のアカウントには別アプリ 別プロジェクト があり、誤ってルールを上書きしないため
@@ -26,15 +26,14 @@
 
 | 項目 | 決定 | 理由 |
 |---|---|---|
-| 削る順番（5.10） | ①RealityKit → 2.5D、②Firebase。Firebase を先に作る | 「できる限り入れてほしい」との指示 |
-| 長押しの場所 | カードの長押し 0.3 秒で開封画面を出し、その中で 1.2 秒ためる | 指の押下は `fullScreenCover` に引き継がれない |
-| 送る・削除 | `contextMenu` をやめ、カード下のガラスの「…」メニューに置く | 長押しの開封と衝突する |
+| 作る順番 | Firebase（Task 6）を RealityKit（Task 7）より先に作る | 削る順番（設計書 5.10：先に 3D、Firebase は最後まで残す）に合わせる |
+| 送る・削除 | `contextMenu` をやめ、カード下のガラスの「…」メニューに置く | 開ける日前の長押し（揺れ）と衝突する |
 | つくった箱 | 開ける日までは作った本人も開封画面を開けない | 一覧の挙動を 1 つにする |
 | 重複判定 | 受け取った箱は必ず新しい `id` にし、`sourceID`（ファイル内の id）または `shareCode` で、受け取った箱どうしを比べる | 自分の箱を同じ端末で受け取り直せるようにする（完了条件 4） |
 | ルール | `content` の作成時に、親の箱の持ち主も確認する | 設計書の案では、コードを知る他人が中身を書き込める |
 | ルールの検証 | Firestore エミュレータで自動テストする（設計書 5.8 は手動のみ） | 「開ける日前に見られない」は失敗条件。Firebase の準備を待たずに確認できる |
-| XcodeGen | `project.yml` を正とし、生成した `.xcodeproj` もコミットする | clone してすぐ Xcode で開ける |
-| 署名 | Automatic。Team は gitignore した `Local.xcconfig` から任意で読む | Xcode の設定に従い、再生成しても消えない |
+| plist の取り込み | `optional: true` の参照ではなく、あるときだけコピーするビルドスクリプト | plist がある状態で生成した `.xcodeproj` をコミットすると、plist を持たない人のビルドが失敗する |
+| 署名 | Automatic。Team は Xcode に登録済みの個人チーム。ID は gitignore した `Local.xcconfig` に置く | 確認はシミュレータのみだが、Xcode で実機を選んでもそのまま署名でき、再生成しても消えない |
 
 ## Review Focus
 
@@ -59,7 +58,7 @@ firebase/             firestore.rules, firebase.json, tests/
 ```
 
 テストコマンド（以下 `TEST`）:
-`xcodebuild test -project Okuribako.xcodeproj -scheme Okuribako -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build -quiet`
+`xcodebuild test -project Okuribako.xcodeproj -scheme Okuribako -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath build -quiet`
 成功 = 終了コード 0。`CODE_SIGNING_ALLOWED=NO` は付けない（Firebase Auth がキーチェーンを使うため）。
 
 ---
@@ -70,13 +69,13 @@ firebase/             firestore.rules, firebase.json, tests/
 
 **Interfaces:** Produces: scheme `Okuribako`、target `Okuribako` / `OkuribakoTests`
 
-- [ ] **Step 1:** `xcrun simctl list runtimes` に iOS 26 が出ることを確認する。前セッションの `xcodebuild -downloadPlatform iOS` が動いていれば待ち、二重に起動しない。終わっていて未導入なら再実行する
+- [ ] **Step 1:** `xcrun simctl list runtimes` に iOS 26 が、`xcrun simctl list devices` に「iPhone 17」が出ることを確認する（HANDOFF では導入済み）
 - [ ] **Step 2:** `project.yml` を作る
   - `SWIFT_VERSION: 6.0`、deployment target `26.0`、iPhone のみ、縦向きのみ、`CODE_SIGN_STYLE: Automatic`、`OTHER_LDFLAGS: $(inherited) -ObjC`
   - パッケージ `https://github.com/firebase/firebase-ios-sdk` を `exactVersion: 12.6.0` で固定（Xcode 26.0.1 で解決・ビルドできなければ 12.4.0）
   - Info.plist：表示名「おくりばこ」、URL scheme、exported UTType（`public.json` に準拠、拡張子 `okuribako`）、Document Types、`LSSupportsOpeningDocumentsInPlace: false`
   - post-build script：`${SRCROOT}/GoogleService-Info.plist` があるときだけバンドルにコピーする（`ENABLE_USER_SCRIPT_SANDBOXING: NO`）
-- [ ] **Step 3:** `Shared.xcconfig` に `#include? "Local.xcconfig"` を書き、`Config/Local.xcconfig` と `node_modules/` を `.gitignore` に加える
+- [ ] **Step 3:** `Shared.xcconfig` に `#include? "Local.xcconfig"` を書き、`Config/Local.xcconfig` と `node_modules/` を `.gitignore` に加える。`Local.xcconfig` には `DEVELOPMENT_TEAM = <ID>` を書く（ID は `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier` の個人チームの `teamID`）
 - [ ] **Step 4:** `RootView` は `TabView` に `Tab("とどいた", systemImage: "tray.and.arrow.down.fill")` と `Tab("つくった", systemImage: "paperplane.fill")` を置く。`.preferredColorScheme(.dark)`
 - [ ] **Step 5:** `xcodegen generate` → plist が無い状態で `TEST` → 成功。シミュレータで起動し、タブ 2 つをスクリーンショットで確認
 - [ ] **Step 6:** Commit `chore: scaffold Xcode project`
@@ -174,7 +173,7 @@ await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor
 - [ ] **Step 1:** `BoxCardView`：角丸 34、`MeshGradient`（色はモックの `.m-red`〜`.m-purple` の hex）、リボン帯、`gift.fill`、New York のタイトル、大きな残り日数。「視差効果を減らす」では動かさない
 - [ ] **Step 2:** `BoxCarouselView`：背景 #0d0d10、見出し「おくりばこ」、サブ「とどいた箱 n つ・左右にスワイプ」（つくったタブは「つくった箱 n つ・左右にスワイプ」）、`.viewAligned` の横スクロール、`.scrollTransition` で縮小・薄く、ページの点
   - 開ける日前：タップか長押しで揺れ、`.warning` の触覚、日数が「M月d日に開けられます」に変わり 3 秒で戻る
-  - 開ける日以降：「長押しで開ける」。0.3 秒の長押しで開封画面へ。VoiceOver には同じ操作の `accessibilityAction` を付ける
+  - 開ける日以降：「タップして開ける」。タップで開封画面（`fullScreenCover`）へ
   - カード下にガラスの「…」メニュー（削除は確認あり。送るは Task 5・6 で追加）。空なら `ContentUnavailableView`「まだ箱がありません」
 - [ ] **Step 3:** `CreateBoxView`：設計書 5.1 のフォームとライブプレビュー。タイトルは空白だけでは保存不可で 40 字まで、本文は 2,000 字まで、日付は今日以降を `startOfDay` にする。写真の読み込み中は ✓ を無効、失敗したらアラート。保存後は「つくった」タブへ移る
 - [ ] **Step 4:** `TEST` → 成功。シミュレータで次を確認する：シード 2 箱が見える／3 日後の箱が揺れて日付が出る／写真付きの箱を作ると「つくった」に出る／再起動しても残る。スクリーンショットをモック案2と見比べる
@@ -190,6 +189,7 @@ enum OpeningPhase: Int, Comparable, Sendable { case idle, charging, untie, slip,
 @MainActor @Observable final class OpeningSequence {
   static let holdDuration: TimeInterval = 1.2
   private(set) var phase: OpeningPhase; private(set) var holdProgress: Double   // 0...1
+  // 1.2 秒の長押しは開封画面の中で行う。VoiceOver には一度で開ける accessibilityAction を付ける
   func press(at: TimeInterval); func release(); func tick(at: TimeInterval)     // 描画ループから呼ぶ
 }
 struct GiftBox2DScene: View { init(color: BoxColor, phase: OpeningPhase, holdProgress: Double) }  // Task 7 の GiftBoxScene も同じ init
@@ -285,7 +285,7 @@ func prepareForOpening(_ box: Box) async throws -> Box        // 未取得なら
 
 - [ ] **Step 1:** `docs/notes.md`：実際に詰まった点、判断、画像の実測値（Task 3 のログ）。各タスクの途中でも書き足す
 - [ ] **Step 2:** 記事の下書き：設計書 5.9 の構成、2,000〜3,000 字、`【スクリーンショット：…】` の差し込み位置。**Task 6 の Step 8 が終わった時点で初稿を渡し**、3D と本番接続の結果で直す。Qiita への投稿はユーザーが 12/23 中に行う
-- [ ] **Step 3:** 記事用に、一覧・作成・開封・手紙のスクリーンショットをシミュレータで撮る（個人の写真や実名は使わない）
+- [ ] **Step 3:** 記事用に、一覧・作成・開封・手紙のスクリーンショットをシミュレータで撮り、`docs/screenshots/` に置く（サンプルデータのみ。個人の写真や実名は使わない）
 - [ ] **Step 4:** `README.md`（開発手順、plist の置き方、ルールのデプロイ、Xcode での Team の選び方）と `docs/release.md`（Bundle ID 案、App Store 説明文案、プライバシーポリシー案。匿名 ID を失うと送った箱を消せないことを書く）
 - [ ] **Step 5:** 記事に、作っていない機能・個人名・相手が分かる情報が無いか読み直す
 - [ ] **Step 6:** 完了条件 1〜4 を最初から通しで確認し、`TEST` とルールのテストも成功させる

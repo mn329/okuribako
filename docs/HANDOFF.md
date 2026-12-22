@@ -10,7 +10,7 @@
 ## 進め方（ユーザー指定）
 - superpowers の流れで進める：設計（済）→ **実装計画（次はここ：superpowers:writing-plans）** → 実装 → 検証
 - 計画の保存先：`docs/superpowers/plans/2026-12-22-okuribako.md`
-- 期限：**12/23 中に記事公開・アプリ完成**。記事の投稿はユーザーが行う。削る順番は実装計画のとおり（Firebase を優先。設計書 5.10 から変更）
+- 期限：**12/23 中に記事公開・アプリ完成**。記事の投稿はユーザーが行う。時間が足りない場合は設計書 5.10：**最初に RealityKit を 2.5D に切り替え、Firebase は最後まで残す**
 
 ## 確定した主な決定（詳細は設計書）
 - SwiftUI / Swift 6.2（Swift 6 言語モード）/ iOS 26 以上 / `@Observable`
@@ -25,7 +25,7 @@
 - iOS 26 シミュレータ：**導入済み**（iOS 26.0.1 ランタイム、端末「iPhone 17」作成済み）。`-destination 'platform=iOS Simulator,name=iPhone 17'` で使える
 - ディスク空き：約 17GB（ランタイム導入後）
 - GitHub：`gh` は `mn329` でログイン済み。public リポジトリ `okuribako` は**未作成**（初期コミットを push する指示あり）
-- Firebase：**ユーザーがプロジェクト作成・iOS アプリ登録（`com.mn329.okuribako`）・匿名認証有効化・Firestore 作成を行い、`GoogleService-Info.plist` を `~/Downloads` に置く予定**。plist は絶対にコミットしない（.gitignore 済み）。plist が無くてもアプリはファイル経由だけで動くように作る
+- Firebase：**ユーザーがプロジェクト作成・iOS アプリ登録（`com.mn329.okuribako`）・匿名認証有効化・Firestore 作成を行い、`GoogleService-Info.plist` を `~/Downloads` に置く予定**。**今ある `~/Downloads/GoogleService-Info.plist` は別アプリ（別プロジェクト）のものなので使わない**。plist は絶対にコミットしない（.gitignore 済み）。plist が無くてもアプリはファイル経由だけで動くように作る
 
 ## まだやっていないこと
 - 実装計画のレビュー（`docs/superpowers/plans/2026-12-22-okuribako.md` は作成済み）
