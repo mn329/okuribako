@@ -57,7 +57,7 @@ final class OpeningTests: XCTestCase {
         for index in 0..<count { photos.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         shoot("memories-0-picker")
         app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["思い出を外す"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["思い出の写真 1を外す"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["思い出の写真 \(count)枚"].firstMatch.exists)
         shoot("memories-1-create")
         app.buttons["保存"].tap()

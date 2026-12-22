@@ -15,16 +15,21 @@ struct ProcessedMemory: Sendable, Equatable {
     var takenAt: Date?
 }
 
-extension [ProcessedMemory] {
+extension Array {
     /// 撮った日の古い順。日付の無い写真は、選んだ順で後ろに置く
-    var inFloatingOrder: [ProcessedMemory] {
-        let dated = filter { $0.takenAt != nil }.sorted { $0.takenAt! < $1.takenAt! }
-        return dated + filter { $0.takenAt == nil }
+    func inFloatingOrder(by takenAt: (Element) -> Date?) -> [Element] {
+        let dated = filter { takenAt($0) != nil }.sorted { takenAt($0)! < takenAt($1)! }
+        return dated + filter { takenAt($0) == nil }
     }
 }
 
 enum ImageProcessorError: Error, Equatable {
     case unreadable
+}
+
+/// 手紙を画像にして残すときの失敗
+enum LetterImageError: Error {
+    case unrenderable, notAllowed
 }
 
 /// 写真を縮小し、位置情報などのメタデータを落とした JPEG にする

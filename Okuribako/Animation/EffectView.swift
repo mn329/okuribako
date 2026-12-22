@@ -17,15 +17,28 @@ struct EffectView: View {
             let field = EffectField(effect: effect)
             TimelineView(.animation(paused: isFinished)) { timeline in
                 let elapsed = timeline.date.timeIntervalSince(start) + head
-                Canvas { context, size in
-                    // 小さい見本では、文字が隠れないように減らす
-                    let isSmall = size.height < 300
-                    for particle in field.particles(at: elapsed) where !isSmall || particle.id.isMultiple(of: 3) { draw(particle, in: context, size: size) }
-                }
-                .onChange(of: elapsed >= field.duration) { _, finished in isFinished = finished }
+                EffectFrame(effect: effect, isOnLight: isOnLight, elapsed: elapsed)
+                    .onChange(of: elapsed >= field.duration) { _, finished in isFinished = finished }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+}
+
+/// ある瞬間の演出
+struct EffectFrame: View {
+    let effect: OpeningEffect
+    let isOnLight: Bool
+    let elapsed: TimeInterval
+
+    var body: some View {
+        Canvas { context, size in
+            // 小さい見本では、文字が隠れないように減らす
+            let isSmall = size.height < 300
+            for particle in EffectField(effect: effect).particles(at: elapsed) where !isSmall || particle.id.isMultiple(of: 3) {
+                draw(particle, in: context, size: size)
+            }
         }
     }
 

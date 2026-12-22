@@ -28,6 +28,7 @@
 		4EBA61589E8C25064E67E194 /* Box.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3B9025C45FBE3D665DB291 /* Box.swift */; };
 		504B4ECE2012861498CCC65D /* BoxCarouselView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF8906D3902DCB8F0E4DDD0 /* BoxCarouselView.swift */; };
 		5735BA9D1B53D5CCE1956BD7 /* ShareCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */; };
+		593E406DB981D7A9AC0DAB82 /* LetterImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D32B7DA42D9752FF4B15047 /* LetterImage.swift */; };
 		606C963DC8D4A74412A38354 /* OpeningSequence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A78EBCE0DA71EAD656F6A51 /* OpeningSequence.swift */; };
 		61D91F9E7590BD67153D5AF8 /* OpeningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D669BADF0C03F8E62A9865D /* OpeningTests.swift */; };
 		66AAE5A36445A5649F873720 /* BoxFileTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C760E1D80EAD770B1A88386 /* BoxFileTransfer.swift */; };
@@ -62,9 +63,11 @@
 		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
 		DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */; };
 		E1022A0A00863F19F75C1E78 /* MemoryCloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */; };
+		E26B5F32DC48DF8F3E491B82 /* LetterImageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB002ADC7F316A7E49307F7A /* LetterImageTests.swift */; };
 		E4899C84E3B46385461FB0BF /* BoxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB89A23940A2229B2E196A0B /* BoxStore.swift */; };
 		E737E036B2AE58CBC261FEE6 /* LetterStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE5067B73AD573B0043CF5F /* LetterStyle.swift */; };
 		E7BC86E724554A77D0937CDA /* GiftBoxRigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */; };
+		EE6A086C9CC07F2F88422BA4 /* SaveLetterButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB2038DC1719B55BCFAAAC5E /* SaveLetterButton.swift */; };
 		F4A53C295D334285622F8AA6 /* DeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F772CAC3495AD2130EC63A1 /* DeliveryTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -108,6 +111,7 @@
 
 /* Begin PBXFileReference section */
 		0D1ADE9FD1322A2C0EBC8F79 /* CreateBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateBoxView.swift; sourceTree = "<group>"; };
+		0D32B7DA42D9752FF4B15047 /* LetterImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterImage.swift; sourceTree = "<group>"; };
 		10823C7DA67FF8FE0BF7C4B8 /* EmulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmulatorTests.swift; sourceTree = "<group>"; };
 		1780105252106C193753B086 /* EffectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectView.swift; sourceTree = "<group>"; };
 		27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseBootstrapTests.swift; sourceTree = "<group>"; };
@@ -141,6 +145,7 @@
 		A134DAD6BFE370541032C0EC /* WidgetSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshotTests.swift; sourceTree = "<group>"; };
 		A7EB97D466C5036C49D282CB /* BundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleTests.swift; sourceTree = "<group>"; };
 		AAB2A25FED70C0922FDAD10A /* MemoryViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryViewer.swift; sourceTree = "<group>"; };
+		AB2038DC1719B55BCFAAAC5E /* SaveLetterButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveLetterButton.swift; sourceTree = "<group>"; };
 		B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCode.swift; sourceTree = "<group>"; };
 		B12BF7FB60B624A626275802 /* BoxPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxPersistence.swift; sourceTree = "<group>"; };
 		B1AA0912C0CC6D83570EC09B /* MemoryFlightTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryFlightTests.swift; sourceTree = "<group>"; };
@@ -160,6 +165,7 @@
 		DFF4CF51E78236634FE35C9F /* BoxFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxFlowTests.swift; sourceTree = "<group>"; };
 		E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoFileTests.swift; sourceTree = "<group>"; };
 		E5E323FCDE31119D8C8BCE86 /* EffectField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectField.swift; sourceTree = "<group>"; };
+		EB002ADC7F316A7E49307F7A /* LetterImageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterImageTests.swift; sourceTree = "<group>"; };
 		EC2468E4973AAC7DE85E9D81 /* BoxStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxStoreTests.swift; sourceTree = "<group>"; };
 		F4952136CB375F1D58F5463B /* BoxDelivery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxDelivery.swift; sourceTree = "<group>"; };
 		F99360517EC461DB4803A8C7 /* LetterPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterPreview.swift; sourceTree = "<group>"; };
@@ -192,6 +198,7 @@
 				27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */,
 				9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */,
 				530FB464DB36CD1CDB8EBD4A /* ImageProcessorTests.swift */,
+				EB002ADC7F316A7E49307F7A /* LetterImageTests.swift */,
 				98C8C7D48382DEF35846D5CB /* LetterStyleTests.swift */,
 				B1AA0912C0CC6D83570EC09B /* MemoryFlightTests.swift */,
 				E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */,
@@ -242,6 +249,7 @@
 				44880B58C08E35C9BB40733A /* FirebaseBootstrap.swift */,
 				FF275A091EFEC781FE5AF082 /* FirestoreDelivery.swift */,
 				8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */,
+				0D32B7DA42D9752FF4B15047 /* LetterImage.swift */,
 				B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */,
 			);
 			path = Services;
@@ -257,6 +265,7 @@
 				AAB2A25FED70C0922FDAD10A /* MemoryViewer.swift */,
 				5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */,
 				D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */,
+				AB2038DC1719B55BCFAAAC5E /* SaveLetterButton.swift */,
 				2FF8245B077A359F9810980B /* SendBoxView.swift */,
 				90475B139AF1ADBE44FFD395 /* UserMessage.swift */,
 			);
@@ -530,6 +539,7 @@
 				215E9B7BFEA1573FA37D63C7 /* FirestoreDelivery.swift in Sources */,
 				31616A555EE8B29D9AF2B657 /* GiftBoxScene.swift in Sources */,
 				30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */,
+				593E406DB981D7A9AC0DAB82 /* LetterImage.swift in Sources */,
 				159185FE5F076498793DF272 /* LetterPreview.swift in Sources */,
 				E737E036B2AE58CBC261FEE6 /* LetterStyle.swift in Sources */,
 				A8D61AEA3BEE92412EA19C31 /* LetterView.swift in Sources */,
@@ -541,6 +551,7 @@
 				606C963DC8D4A74412A38354 /* OpeningSequence.swift in Sources */,
 				DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */,
 				1BF99DCF110CF2074AA82E5C /* RootView.swift in Sources */,
+				EE6A086C9CC07F2F88422BA4 /* SaveLetterButton.swift in Sources */,
 				C68F0332998FE9A4C5BD046B /* SendBoxView.swift in Sources */,
 				5735BA9D1B53D5CCE1956BD7 /* ShareCode.swift in Sources */,
 				4243CD12E5036398653784B9 /* UserMessage.swift in Sources */,
@@ -583,6 +594,7 @@
 				0F4891E3C98AD57B1F35A186 /* FirebaseBootstrapTests.swift in Sources */,
 				E7BC86E724554A77D0937CDA /* GiftBoxRigTests.swift in Sources */,
 				18F0984A0DC2024319CBB70F /* ImageProcessorTests.swift in Sources */,
+				E26B5F32DC48DF8F3E491B82 /* LetterImageTests.swift in Sources */,
 				B48B9357E11F287E1495AD02 /* LetterStyleTests.swift in Sources */,
 				7B4545737BBBD5DD3962A77D /* MemoryFlightTests.swift in Sources */,
 				C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */,

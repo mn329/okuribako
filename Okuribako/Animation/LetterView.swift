@@ -8,45 +8,61 @@ struct LetterView: View {
     /// 写真のピントが合い、本文が浮かんでくる
     let revealed: Bool
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewing: MemoryIndex?
+
+    private var paper: LetterPaper { box.letter?.paper ?? .cream }
+
+    var body: some View {
+        ScrollView {
+            LetterPage(box: box, photo: photo, memories: memories, revealed: revealed) { viewing = MemoryIndex(id: $0) }
+                .padding(20)
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(paper.ink)
+        .background(paper.color)
+        .clipShape(.rect(cornerRadius: 36))
+        .environment(\.colorScheme, paper.isDark ? .dark : .light)
+        .fullScreenCover(item: $viewing) { MemoryViewer(images: memories, index: $0.id) }
+    }
+}
+
+/// 手紙の紙面。画面と、保存する画像の両方で使う
+struct LetterPage: View {
+    let box: Box
+    let photo: UIImage?
+    let memories: [UIImage]
+    let revealed: Bool
+    let onSelectMemory: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var style: LetterStyle { box.letter ?? LetterStyle() }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                hero
-                Text("\((box.openedAt ?? .now).formatted(.monthDay))にひらいた箱")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 20)
-                    .modifier(Rise(revealed: revealed, order: 0))
-                Text(box.title)
-                    .font(style.font.title)
-                    .padding(.top, 4)
-                    .modifier(Rise(revealed: revealed, order: 1))
-                    .accessibilityAddTraits(.isHeader)
-                if !box.message.isEmpty {
-                    Text(box.message)
-                        .font(style.font.body)
-                        .lineSpacing(9)
-                        .textRenderer(LineReveal(progress: revealed ? 1 : 0))
-                        .animation(reduceMotion ? nil : .linear(duration: 2.4).delay(0.5), value: revealed)
-                        .padding(.top, 12)
-                }
-                if !memories.isEmpty { album.modifier(Rise(revealed: revealed, order: 6)) }
+        VStack(alignment: .leading, spacing: 0) {
+            hero
+            Text("\((box.openedAt ?? .now).formatted(.monthDay))にひらいた箱")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.top, 20)
+                .modifier(Rise(revealed: revealed, order: 0))
+            Text(box.title)
+                .font(style.font.title)
+                .padding(.top, 4)
+                .modifier(Rise(revealed: revealed, order: 1))
+                .accessibilityAddTraits(.isHeader)
+            if !box.message.isEmpty {
+                Text(box.message)
+                    .font(style.font.body)
+                    .lineSpacing(9)
+                    .textRenderer(LineReveal(progress: revealed ? 1 : 0))
+                    .animation(reduceMotion ? nil : .linear(duration: 2.4).delay(0.5), value: revealed)
+                    .padding(.top, 12)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
+            if !memories.isEmpty { album.modifier(Rise(revealed: revealed, order: 6)) }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        .foregroundStyle(style.paper.ink)
-        .background(style.paper.color)
-        .clipShape(.rect(cornerRadius: 36))
-        .environment(\.colorScheme, style.paper.isDark ? .dark : .light)
-        .fullScreenCover(item: $viewing) { MemoryViewer(images: memories, index: $0.id) }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var album: some View {
@@ -54,19 +70,28 @@ struct LetterView: View {
             Text("思い出")
                 .font(style.font.headline)
                 .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                ForEach(memories.indices, id: \.self) { index in
-                    Button { viewing = MemoryIndex(id: index) } label: {
-                        MemoryPrint(image: memories[index])
-                            .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
-                            .rotationEffect(.degrees(index.isMultiple(of: 2) ? -1.5 : 1.5))
+            // 画像にするときも描かれるように、遅延しない並べ方にする
+            Grid(horizontalSpacing: 10, verticalSpacing: 12) {
+                ForEach(Array(stride(from: 0, to: memories.count, by: 3)), id: \.self) { row in
+                    GridRow {
+                        ForEach(row..<row + 3, id: \.self) { index in
+                            if index < memories.count { memory(index) } else { Color.clear.frame(height: 1) }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("思い出の写真 \(index + 1)")
                 }
             }
         }
         .padding(.top, 32)
+    }
+
+    private func memory(_ index: Int) -> some View {
+        Button { onSelectMemory(index) } label: {
+            MemoryPrint(image: memories[index])
+                .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
+                .rotationEffect(.degrees(index.isMultiple(of: 2) ? -1.5 : 1.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("思い出の写真 \(index + 1)")
     }
 
     private var hero: some View {

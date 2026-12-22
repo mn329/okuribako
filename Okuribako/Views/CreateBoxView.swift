@@ -224,23 +224,20 @@ struct CreateBoxView: View {
                 Spacer()
                 if isLoadingPhoto {
                     ProgressView()
-                } else if let photo, let image = UIImage(data: photo.thumb) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 52, height: 52)
-                        .clipShape(.rect(cornerRadius: 10))
-                        .accessibilityLabel("選んだ写真")
                 } else {
-                    Text("選択")
+                    Text(photo == nil ? "選択" : "変更")
                 }
             }
         }
         .accessibilityIdentifier("photo-picker")
-        if photo != nil {
-            Button("写真を外す", role: .destructive) {
-                pickerItem = nil
-                photo = nil
+        if let photo, let image = UIImage(data: photo.thumb) {
+            HStack {
+                PhotoTile(image: image, name: "メインの写真") {
+                    pickerItem = nil
+                    self.photo = nil
+                }
+                .frame(width: 140)
+                Spacer()
             }
         }
     }
@@ -254,27 +251,24 @@ struct CreateBoxView: View {
                 if isLoadingMemories {
                     ProgressView()
                 } else {
-                    Text(memories.isEmpty ? "\(BoxContent.maxMemories)枚まで" : "\(memories.count)枚")
+                    Text(memories.isEmpty ? "\(BoxContent.maxMemories)枚まで" : "\(memories.count) / \(BoxContent.maxMemories)枚")
                 }
             }
         }
         .accessibilityIdentifier("memory-picker")
         if !memories.isEmpty {
-            HStack(spacing: 8) {
-                ForEach(memories) { memory in
-                    Image(uiImage: memory.image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 44, height: 44)
-                        .clipShape(.rect(cornerRadius: 8))
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                ForEach(Array(memories.enumerated()), id: \.element.id) { index, memory in
+                    PhotoTile(image: memory.image, name: "思い出の写真 \(index + 1)") {
+                        withAnimation {
+                            memories.removeAll { $0.id == memory.id }
+                            // 次に選ぶときの、選択済みの印も外す
+                            memoryItems.removeAll { $0 == memory.item }
+                        }
+                    }
                 }
             }
-            .accessibilityElement()
-            .accessibilityLabel("思い出の写真 \(memories.count)枚")
-            Button("思い出を外す", role: .destructive) {
-                memoryItems = []
-                memories = []
-            }
+            .padding(.vertical, 6)
         }
     }
 
@@ -328,16 +322,22 @@ struct CreateBoxView: View {
         isLoadingMemories = true
         defer { if !Task.isCancelled { isLoadingMemories = false } }
         do {
-            var loaded: [ProcessedMemory] = []
+            var loaded: [Memory] = []
             for item in memoryItems {
+                // 前に選んだ写真は読み直さない
+                if let memory = memories.first(where: { $0.item == item }) {
+                    loaded.append(memory)
+                    continue
+                }
                 guard let data = try await item.loadTransferable(type: Data.self) else { throw ImageProcessorError.unreadable }
-                loaded.append(try await ImageProcessor.processMemory(data))
+                loaded.append(try Memory(item: item, processed: await ImageProcessor.processMemory(data)))
             }
             guard !Task.isCancelled else { return }
-            memories = loaded.inFloatingOrder.compactMap(Memory.init)
+            memories = loaded.inFloatingOrder(by: \.takenAt)
         } catch {
             guard !Task.isCancelled else { return }
-            memoryItems = []
+            // 読めた写真は残す
+            memoryItems = memories.map(\.item)
             errorMessage = userMessage(for: error)
         }
     }
@@ -363,12 +363,49 @@ struct CreateBoxView: View {
 /// 選んだ思い出の写真。入力のたびに画像を読み直さないよう、一緒に持つ
 private struct Memory: Identifiable {
     let id = UUID()
+    let item: PhotosPickerItem
     let jpeg: Data
+    let takenAt: Date?
     let image: UIImage
 
-    init?(_ memory: ProcessedMemory) {
-        guard let image = UIImage(data: memory.jpeg) else { return nil }
-        jpeg = memory.jpeg
+    init(item: PhotosPickerItem, processed: ProcessedMemory) throws {
+        guard let image = UIImage(data: processed.jpeg) else { throw ImageProcessorError.unreadable }
+        self.item = item
+        jpeg = processed.jpeg
+        takenAt = processed.takenAt
         self.image = image
+    }
+}
+
+/// 選んだ写真。右上の × で外す
+private struct PhotoTile: View {
+    let image: UIImage
+    let name: String
+    let onRemove: () -> Void
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { Image(uiImage: image).resizable().scaledToFill() }
+            .clipShape(.rect(cornerRadius: 12))
+            .accessibilityElement()
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(.isImage)
+            .overlay(alignment: .topTrailing) {
+                Button(action: onRemove) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.65), in: .circle)
+                        .overlay { Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1) }
+                        // 見た目より広い範囲で押せるようにする
+                        .frame(width: 44, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .offset(x: 5, y: -5)
+                .accessibilityLabel("\(name)を外す")
+            }
     }
 }

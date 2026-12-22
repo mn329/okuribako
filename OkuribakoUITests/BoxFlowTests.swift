@@ -167,6 +167,45 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 5))
     }
 
+    /// 選んだ写真は × で 1 枚ずつ外せて、残りはそのまま。あとから足すこともできる
+    func testRemovesPhotosOneByOne() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["タイトル"].waitForExistence(timeout: 5))
+        let photos = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
+        let done = app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch
+        app.descendants(matching: .any)["photo-picker"].firstMatch.tap()
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        photos.element(boundBy: 0).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 20))
+        app.swipeUp()
+
+        app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        for index in 1...3 { photos.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        done.tap()
+        XCTAssertTrue(app.buttons["思い出の写真 3を外す"].waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("photos-1-tiles")
+        app.buttons["思い出の写真 2を外す"].tap()
+        XCTAssertTrue(app.buttons["思い出の写真 3を外す"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["思い出の写真 2を外す"].exists)
+        XCTAssertTrue(app.buttons["メインの写真を外す"].exists)
+
+        // もう一度開くと、残した 2 枚が選ばれたままになっている
+        app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("photos-2-again")
+        photos.element(boundBy: 4).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        done.tap()
+        XCTAssertTrue(app.buttons["思い出の写真 3を外す"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.buttons["思い出の写真 4を外す"].exists)
+
+        app.buttons["メインの写真を外す"].tap()
+        XCTAssertTrue(app.buttons["メインの写真を外す"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["思い出の写真 3を外す"].exists)
+    }
+
     /// 便箋・書体・演出を選び、プレビューで確かめてから開ける
     func testCustomizesTheLetter() {
         app.buttons["箱を作る"].firstMatch.tap()
@@ -205,6 +244,11 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["送る"].waitForExistence(timeout: 15))
         sleep(6)
         shoot("letter-3-opened")
+        app.buttons["カードを保存"].tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["写真に保存しました"].waitForExistence(timeout: 10))
+        shoot("letter-4-saved")
     }
 
     /// 消した箱のウィジェットを押しても、エラーを出さずに一覧を開く
@@ -279,7 +323,7 @@ final class BoxFlowTests: XCTestCase {
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 15))
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["写真を外す"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 15))
         shoot("create-photo")
         app.buttons["保存"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["box-Photo"].waitForExistence(timeout: 5))

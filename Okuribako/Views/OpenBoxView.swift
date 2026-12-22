@@ -18,6 +18,7 @@ struct OpenBoxView: View {
     @State private var photo: UIImage?
     @State private var memories: [UIImage] = []
     @State private var isSending = false
+    @State private var isSaved = false
 
     private var content: Box { prepared ?? box }
     private var style: LetterStyle { content.letter ?? LetterStyle() }
@@ -192,11 +193,19 @@ struct OpenBoxView: View {
         HStack {
             Button("閉じる", systemImage: "xmark") { dismiss() }
             Spacer()
+            if sequence.phase == .read {
+                SaveLetterButton(box: content, photo: photo, memories: memories, isSaved: $isSaved)
+            }
             if box.origin == .created && sequence.phase == .read {
                 Button("送る", systemImage: "square.and.arrow.up") { isSending = true }
             }
         }
         .labelStyle(.iconOnly)
+        .overlay {
+            if isSaved {
+                Text("写真に保存しました").font(.subheadline.weight(.semibold)).transition(.opacity)
+            }
+        }
         .foregroundStyle(isBright ? .black : .white)
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)

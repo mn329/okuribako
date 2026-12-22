@@ -18,6 +18,7 @@ func userMessage(for error: any Error) -> String {
     case DeliveryError.sending: "箱を送っている途中です。終わってから、もう一度お試しください。"
     case OkuribakoFileError.unreadable: "このファイルは開けませんでした。"
     case OkuribakoFileError.unsupportedVersion: "新しい形式の箱です。アプリを更新してください。"
+    case LetterImageError.notAllowed: "写真への追加が許可されていません。設定アプリの「おくりばこ」→「写真」で許可してください。"
     case ImageProcessorError.unreadable: "この写真は読み込めませんでした。"
     default: "時間をおいて、もう一度お試しください。"
     }

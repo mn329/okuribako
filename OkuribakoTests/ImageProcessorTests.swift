@@ -60,7 +60,7 @@ struct ImageProcessorTests {
             ProcessedMemory(jpeg: Data([3]), takenAt: nil), ProcessedMemory(jpeg: Data([4]), takenAt: day(10)),
         ]
         // 日付の無い写真は、選んだ順で後ろに置く
-        #expect(memories.inFloatingOrder.map { $0.jpeg.first } == [4, 2, 1, 3])
+        #expect(memories.inFloatingOrder(by: \.takenAt).map { $0.jpeg.first } == [4, 2, 1, 3])
     }
 
     @Test func rejectsNonImageData() async {

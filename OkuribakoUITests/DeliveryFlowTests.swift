@@ -26,13 +26,14 @@ final class DeliveryFlowTests: XCTestCase {
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 20))
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["写真を外す"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 20))
+        app.swipeUp()
         app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
         let memories = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
         XCTAssertTrue(memories.firstMatch.waitForExistence(timeout: 20))
         for index in 0..<2 { memories.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch.tap()
-        XCTAssertTrue(app.buttons["思い出を外す"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["思い出の写真 2を外す"].waitForExistence(timeout: 30))
         app.buttons["保存"].tap()
         XCTAssertTrue(app.buttons["送る"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["送る"].firstMatch.tap()
