@@ -1,0 +1,2 @@
+// Team ID など個人の設定は Config/Local.xcconfig に書く（コミットしない）
+#include? "Local.xcconfig"

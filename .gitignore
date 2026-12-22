@@ -39,3 +39,9 @@ GoogleService-Info.plist
 firebase-debug.log
 firestore-debug.log
 .firebaserc
+
+# Local signing settings
+Config/Local.xcconfig
+
+# Node (Firestore rules tests)
+node_modules/
