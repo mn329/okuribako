@@ -11,7 +11,8 @@ final class DeliveryFlowTests: XCTestCase {
         try XCTSkipIf(codeFile == nil, "エミュレータを使うときだけ実行する")
         app = XCUIApplication()
         app.launchEnvironment["OKURIBAKO_TEST_STORE"] = "uitest-\(UUID().uuidString)"
-        app.launchArguments = ["-useFirebaseEmulator"]
+        // LIVE_FIREBASE があれば、本番のプロジェクトにつなぐ
+        if ProcessInfo.processInfo.environment["LIVE_FIREBASE"] == nil { app.launchArguments = ["-useFirebaseEmulator"] }
         app.launch()
     }
 

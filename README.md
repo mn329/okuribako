@@ -34,13 +34,12 @@ DEVELOPMENT_TEAM = あなたの Team ID
 ## コードで届けられるようにする（Firebase）
 
 1. Firebase でプロジェクトを作り、iOS アプリ（Bundle ID：`com.mn329.okuribako`）を登録する
-2. Authentication で「匿名」を有効にし、Firestore を作る
-3. `GoogleService-Info.plist` をリポジトリの直下に置く（コミットされません。Bundle ID が違うファイルは無視します）
-4. セキュリティルールを反映する
+2. `GoogleService-Info.plist` をリポジトリの直下に置く（コミットされません。Bundle ID が違うファイルは無視します）
+3. Firestore（東京リージョン）の作成、セキュリティルールの反映、匿名認証の有効化をまとめて行う
 
 ```sh
 cd firebase
-firebase deploy --only firestore:rules --project <プロジェクト ID>
+firebase deploy --only firestore:rules,auth --project <プロジェクト ID>
 ```
 
 ### 中身が先に見えない仕組み

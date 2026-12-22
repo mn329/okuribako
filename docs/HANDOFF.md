@@ -7,13 +7,13 @@
 
 ## 状態
 - アプリの実装は完了。動かし方とテストの方法は `README.md`
-- コードでの受け渡しは、Firebase エミュレータとシミュレータ 2 台で確認済み。**本番の Firebase と実機では未確認**
+- コードでの受け渡しは、エミュレータと本番の Firebase の両方で、シミュレータ 2 台を使って確認済み。**実機では未確認**
 - 記事の下書きは `docs/advent-article.md`、画像は `docs/screenshots/`。投稿はユーザーが 12/23 中に行う
 - 公開用の文案は `docs/release.md`
 
 ## 残っていること
-- Firebase プロジェクトの作成と、セキュリティルールの反映（手順は README）
-- GitHub の公開リポジトリ `okuribako` の作成と push
+- 実機での確認
+- 記事の投稿
 
 ## 注意
 - `GoogleService-Info.plist`、Team ID、個人の写真はコミットしない
