@@ -9,11 +9,24 @@ final class FakeDelivery: BoxDelivery {
     var failure: DeliveryError?
     private(set) var fetchCount = 0
 
-    func send(_ box: Box, content: BoxContent) async throws -> String {
+    /// 届いたのに、返事だけが途切れる
+    var losesReply = false
+    /// 最初の何回かは、他の人が使っているコードに当たる
+    var collisions = 0
+    /// true のあいだ、送信が終わらない
+    var isStalled = false
+    private(set) var sendCount = 0
+
+    func send(_ box: Box, content: BoxContent, code: String) async throws {
+        sendCount += 1
+        while isStalled { try await Task.sleep(for: .milliseconds(5)) }
         if let failure { throw failure }
-        let code = "K7QM3XP" + ["A", "B", "C"][stored.count]
+        if collisions > 0 {
+            collisions -= 1
+            throw DeliveryError.codeTaken
+        }
         stored[code] = (box, content)
-        return code
+        if losesReply { throw DeliveryError.offline }
     }
 
     func receive(code: String) async throws -> Box {
@@ -139,6 +152,74 @@ struct DeliveryTests {
         _ = try await store.receive(code: code)
         try await store.delete(store.boxes[1])
         #expect(delivery.stored.count == 1)
+    }
+
+    // MARK: - 送信が途切れたとき・重なったとき
+
+    @Test func retryAfterALostReplyKeepsOneCopyOnTheServer() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(), photo: nil)
+        delivery.losesReply = true
+        await #expect(throws: DeliveryError.offline) { try await store.send(store.boxes[0]) }
+
+        // アプリを開き直してから送り直しても、同じ場所に送る
+        delivery.losesReply = false
+        let reopened = fixture.makeStore(delivery: delivery)
+        let code = try await reopened.send(reopened.boxes[0])
+        #expect(Array(delivery.stored.keys) == [code])
+    }
+
+    @Test func deletingAfterALostReplyLeavesNothingOnTheServer() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(), photo: nil)
+        delivery.losesReply = true
+        await #expect(throws: DeliveryError.offline) { try await store.send(store.boxes[0]) }
+        #expect(delivery.stored.count == 1)
+        try await store.delete(store.boxes[0])
+        #expect(delivery.stored.isEmpty)
+    }
+
+    @Test func overlappingSendsShareOneUpload() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(), photo: nil)
+        delivery.isStalled = true
+        let box = store.boxes[0]
+        let first = Task { try await store.send(box) }
+        let second = Task { try await store.send(box) }
+        try await Task.sleep(for: .milliseconds(50))
+        delivery.isStalled = false
+        #expect(try await first.value == second.value)
+        #expect(delivery.sendCount == 1)
+        #expect(delivery.stored.count == 1)
+    }
+
+    @Test func cannotDeleteWhileSending() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(), photo: nil)
+        delivery.isStalled = true
+        let box = store.boxes[0]
+        let sending = Task { try await store.send(box) }
+        try await Task.sleep(for: .milliseconds(50))
+        await #expect(throws: DeliveryError.sending) { try await store.delete(box) }
+        #expect(store.boxes.count == 1)
+        delivery.isStalled = false
+        _ = try await sending.value
+        try await store.delete(store.boxes[0])
+        #expect(delivery.stored.isEmpty)
+    }
+
+    @Test func takenCodeIsReplacedWithAnother() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(), photo: nil)
+        delivery.collisions = 2
+        let code = try await store.send(store.boxes[0])
+        #expect(delivery.stored[code] != nil)
+        #expect(store.boxes[0].shareCode == code)
+    }
+
+    @Test func openingADeletedBoxSaysTheSenderDeletedIt() {
+        #expect(openingMessage(for: DeliveryError.notFound) == "送り主がこの箱を削除したため、開けられません。")
+        #expect(openingMessage(for: DeliveryError.offline) == userMessage(for: DeliveryError.offline))
     }
 
     @Test func longestMessageAndLargestPhotoFitInOneDocument() {

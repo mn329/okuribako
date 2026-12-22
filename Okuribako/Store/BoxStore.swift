@@ -11,6 +11,9 @@ final class BoxStore {
 
     private(set) var boxes: [Box]
 
+    /// 送信中の箱
+    private var uploads: [UUID: Task<String, any Error>] = [:]
+
     @ObservationIgnored private let persistence: BoxPersistence
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
@@ -75,8 +78,11 @@ final class BoxStore {
 
     /// 送った箱は、先にサーバーから消す。通信できなければ、やり直せるように端末側も残す
     func delete(_ box: Box) async throws {
+        guard !isSending(box) else { throw DeliveryError.sending }
+        // 画面が持っている箱は、送る前の古い状態かもしれない
+        let box = boxes.first { $0.id == box.id } ?? box
         var isLeftOnServer = false
-        if box.origin == .created, let code = box.shareCode {
+        if box.origin == .created, let code = box.shareCode ?? box.pendingShareCode {
             guard let delivery else { throw DeliveryError.unavailable }
             do {
                 try await delivery.delete(code: code)
@@ -84,7 +90,8 @@ final class BoxStore {
                 // もう消えている
             } catch DeliveryError.notOwner {
                 // 匿名 ID を失うと二度と消せないので、端末からは消して伝える
-                isLeftOnServer = true
+                // 送信が終わっていないコードなら、他の人の箱に当たっただけ
+                isLeftOnServer = box.shareCode != nil
             }
         }
         try commit(boxes.filter { $0.id != box.id })
@@ -126,14 +133,42 @@ final class BoxStore {
 
     var canDeliverByCode: Bool { delivery != nil }
 
-    /// 送ってコードを返す。送信済みなら同じコードを返す
+    func isSending(_ box: Box) -> Bool { uploads[box.id] != nil }
+
+    /// 送ってコードを返す。送信済みなら同じコードを、送信中ならその結果を返す
     func send(_ box: Box) async throws -> String {
         if let code = boxes.first(where: { $0.id == box.id })?.shareCode { return code }
+        if let upload = uploads[box.id] { return try await upload.value }
+        // 画面を閉じても、最後まで送ってコードを残す
+        let upload = Task { try await self.upload(box.id) }
+        uploads[box.id] = upload
+        defer { uploads[box.id] = nil }
+        return try await upload.value
+    }
+
+    private func upload(_ id: UUID) async throws -> String {
         guard let delivery else { throw DeliveryError.unavailable }
-        let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
-        let code = try await delivery.send(box, content: BoxContent(message: box.message, photoJPEG: photo))
-        try update(box.id) { $0.shareCode = code }
-        return code
+        while true {
+            guard let box = boxes.first(where: { $0.id == id }) else { throw DeliveryError.notFound }
+            let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
+            let code = box.pendingShareCode ?? ShareCode.generate()
+            try update(id) { $0.pendingShareCode = code }
+            do {
+                try await delivery.send(box, content: BoxContent(message: box.message, photoJPEG: photo), code: code)
+            } catch DeliveryError.codeTaken {
+                try update(id) { $0.pendingShareCode = nil }
+                continue
+            } catch DeliveryError.tooLarge {
+                // 送る前に断られたので、サーバーには何も無い
+                try update(id) { $0.pendingShareCode = nil }
+                throw DeliveryError.tooLarge
+            }
+            try update(id) {
+                $0.shareCode = code
+                $0.pendingShareCode = nil
+            }
+            return code
+        }
     }
 
     /// 箱の外側だけを受け取る。中身は開けるときに取りに行く

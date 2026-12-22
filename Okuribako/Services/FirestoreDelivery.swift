@@ -6,6 +6,8 @@ import Foundation
 @MainActor
 final class FirestoreDelivery: BoxDelivery {
     private static let timeout: Duration = .seconds(15)
+    /// 写真を含むので、遅い回線でも終わるように長めに待つ
+    private static let contentTimeout: Duration = .seconds(60)
 
     private let auth: Auth
     private let firestore: Firestore
@@ -15,14 +17,11 @@ final class FirestoreDelivery: BoxDelivery {
         self.firestore = firestore
     }
 
-    func send(_ box: Box, content: BoxContent) async throws -> String {
+    func send(_ box: Box, content: BoxContent, code: String) async throws {
         guard content.payloadSize < BoxContent.maxPayloadSize else { throw DeliveryError.tooLarge }
-        return try await run { [self] in
+        try await run(limit: Self.contentTimeout) { [self] in
             let owner = try await signIn()
-            while true {
-                let code = ShareCode.generate()
-                if try await create(box, content: content, code: code, owner: owner) { return code }
-            }
+            guard try await create(box, content: content, code: code, owner: owner) else { throw DeliveryError.codeTaken }
         }
     }
 
@@ -45,7 +44,7 @@ final class FirestoreDelivery: BoxDelivery {
 
     func fetchContent(for box: Box) async throws -> BoxContent {
         guard let code = box.shareCode else { throw DeliveryError.notFound }
-        return try await run { [self] in
+        return try await run(limit: Self.contentTimeout) { [self] in
             _ = try await signIn()
             do {
                 let snapshot = try await contentReference(code).getDocument(source: .server)
@@ -77,7 +76,8 @@ final class FirestoreDelivery: BoxDelivery {
 
     // MARK: -
 
-    /// 箱と中身を同時に書く。コードが使われていたら false。
+    /// 箱と中身を同時に書く。他の人がコードを使っていたら false。
+    /// 自分の箱がもうあれば、前回の送信が届いていたということなので true。
     /// トランザクションは通信できないと失敗するので、「後から勝手に送られる」ことがない
     private func create(_ box: Box, content: BoxContent, code: String, owner: String) async throws -> Bool {
         let boxReference = boxReference(code), contentReference = contentReference(code)
@@ -85,7 +85,8 @@ final class FirestoreDelivery: BoxDelivery {
         let message = content.message, photo = content.photoJPEG?.base64EncodedString()
         return try await transact { transaction, errorPointer in
             do {
-                guard try !transaction.getDocument(boxReference).exists else { return false }
+                let existing = try transaction.getDocument(boxReference)
+                if existing.exists { return existing.data()?["ownerUid"] as? String == owner }
             } catch {
                 errorPointer?.pointee = error as NSError
                 return nil
@@ -128,9 +129,9 @@ final class FirestoreDelivery: BoxDelivery {
     }
 
     /// 時間切れと、Firebase のエラーの言い換えをまとめて行う
-    private func run<T: Sendable>(_ operation: @escaping @MainActor () async throws -> T) async throws -> T {
+    private func run<T: Sendable>(limit: Duration = timeout, _ operation: @escaping @MainActor () async throws -> T) async throws -> T {
         do {
-            return try await withTimeout(Self.timeout, operation)
+            return try await withTimeout(limit, operation)
         } catch {
             throw Self.translate(error)
         }

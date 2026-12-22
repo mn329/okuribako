@@ -24,7 +24,8 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .sheet(item: $sheet) { kind in
             switch kind {
-            case .create: CreateBoxView { tab = .created }
+            // 書いている途中に箱が届いても、結果が見えるようにする
+            case .create: CreateBoxView { tab = .created }.overlay(alignment: .top) { noticeView }
             case .receive: ReceiveView(onReceived: announce)
             }
         }
@@ -58,7 +59,8 @@ struct RootView: View {
 
     /// 届いたファイルか、`okuribako://receive/…` のリンク
     private func open(_ url: URL) {
-        sheet = nil
+        // 書きかけの箱は閉じない
+        if sheet == .receive { sheet = nil }
         Task {
             do {
                 if url.isFileURL {

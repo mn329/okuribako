@@ -63,6 +63,29 @@ final class BoxFlowTests: XCTestCase {
         shoot("empty")
     }
 
+    /// 書きかけの箱は、リンクが届いても、✕ を押しても、黙って消えない
+    func testDraftIsNotLostSilently() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Draft")
+
+        XCUIDevice.shared.system.open(URL(string: "okuribako://receive/K7QM3XPA")!)
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["開く"]
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        XCTAssertTrue(app.staticTexts["notice"].waitForExistence(timeout: 10), "結果が見える")
+        XCTAssertEqual(title.value as? String, "Draft")
+
+        app.buttons["キャンセル"].firstMatch.tap()
+        let discard = app.buttons["入力した内容を破棄"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        shoot("discard")
+        XCTAssertEqual(title.value as? String, "Draft")
+        discard.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+    }
+
     func testBoxWithPhoto() {
         app.buttons["箱を作る"].firstMatch.tap()
         let title = app.textFields["タイトル"]

@@ -23,6 +23,8 @@ struct Box: Identifiable, Codable, Hashable, Sendable {
     var createdAt: Date
     var openedAt: Date?
     var shareCode: String?
+    /// 送信を始めたコード。返事が途切れても、同じコードで送り直したり消したりできるように残す
+    var pendingShareCode: String?
     var isContentFetched = true
     /// ファイルで受け取った箱の、送り主側での id。重複判定に使う
     var sourceID: UUID?

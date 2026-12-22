@@ -7,18 +7,21 @@ struct GiftBoxScene: View {
     let phase: OpeningPhase
     let holdProgress: Double
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var rig = GiftBoxRig()
     @State private var frames: EventSubscription?
 
     var body: some View {
         RealityView { content in
             content.camera = .virtual
+            rig.reduceMotion = reduceMotion
             rig.build(color: color)
             content.add(rig.root)
             frames = content.subscribe(to: SceneEvents.Update.self) { event in
                 rig.advance(by: event.deltaTime)
             }
         } update: { _ in
+            rig.reduceMotion = reduceMotion
             rig.phase = phase
             rig.holdProgress = Float(holdProgress)
         }
@@ -32,6 +35,8 @@ struct GiftBoxScene: View {
 final class GiftBoxRig {
     let root = Entity()
     var holdProgress: Float = 0
+    /// 「視差効果を減らす」がオンのとき。揺れ・震え・光を省く
+    var reduceMotion = false
     var phase = OpeningPhase.idle {
         didSet {
             guard phase != oldValue else { return }
@@ -46,7 +51,7 @@ final class GiftBoxRig {
 
     private var clock: Float = 0
     private var elapsed: Float = 0
-    private var yaw: Float = -0.48
+    private var yaw: Float = -0.49
 
     private let turntable = Entity()
     private let hinge = Entity()
@@ -262,9 +267,9 @@ final class GiftBoxRig {
 
     private func poseTurntable() {
         // 待っている間はゆっくり左右に揺れ、触れたら正面寄りで止まる
-        let target: Float = phase == .idle ? -0.47 + sin(clock * 1.05) * 0.12 : -0.49
+        let target: Float = phase == .idle && !reduceMotion ? -0.47 + sin(clock * 1.05) * 0.12 : -0.49
         yaw += (target - yaw) * 0.12
-        let strength = phase == .charging ? holdProgress * holdProgress : 0
+        let strength = phase == .charging && !reduceMotion ? holdProgress * holdProgress : 0
         let jitter = { Float.random(in: -1...1) * strength }
         turntable.position = [jitter() * 0.03, jitter() * 0.015, 0]
         turntable.orientation = simd_quatf(angle: yaw, axis: [0, 1, 0]) * simd_quatf(angle: jitter() * 0.02, axis: [0, 0, 1])

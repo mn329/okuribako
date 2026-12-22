@@ -16,9 +16,12 @@ struct CreateBoxView: View {
     @State private var pickerItem: PhotosPickerItem?
     @State private var photo: ProcessedPhoto?
     @State private var isLoadingPhoto = false
+    @State private var isConfirmingDiscard = false
     @State private var errorMessage: String?
 
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var hasDraft: Bool { !title.isEmpty || !message.isEmpty || photo != nil }
 
     var body: some View {
         NavigationStack {
@@ -51,7 +54,12 @@ struct CreateBoxView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル", systemImage: "xmark", role: .cancel) { dismiss() }
+                    Button("キャンセル", systemImage: "xmark", role: .cancel) {
+                        if hasDraft { isConfirmingDiscard = true } else { dismiss() }
+                    }
+                    .confirmationDialog("書きかけの箱があります", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
+                        Button("入力した内容を破棄", role: .destructive) { dismiss() }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存", systemImage: "checkmark", action: save)
@@ -60,7 +68,7 @@ struct CreateBoxView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .interactiveDismissDisabled(!title.isEmpty || !message.isEmpty || photo != nil)
+        .interactiveDismissDisabled(hasDraft)
         .task(id: pickerItem) { await loadPhoto() }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
@@ -127,9 +135,13 @@ struct CreateBoxView: View {
     }
 
     private func loadPhoto() async {
-        guard let pickerItem else { return }
+        guard let pickerItem else {
+            isLoadingPhoto = false
+            return
+        }
         isLoadingPhoto = true
-        defer { isLoadingPhoto = false }
+        // 選び直しで取り消されたときは、次の読み込みが続いているので触らない
+        defer { if !Task.isCancelled { isLoadingPhoto = false } }
         do {
             guard let data = try await pickerItem.loadTransferable(type: Data.self) else { throw ImageProcessorError.unreadable }
             let processed = try await ImageProcessor.process(data)

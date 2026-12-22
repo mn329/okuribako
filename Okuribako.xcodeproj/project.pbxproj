@@ -46,6 +46,7 @@
 		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
 		DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */; };
 		E4899C84E3B46385461FB0BF /* BoxStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB89A23940A2229B2E196A0B /* BoxStore.swift */; };
+		E7BC86E724554A77D0937CDA /* GiftBoxRigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */; };
 		F4A53C295D334285622F8AA6 /* DeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F772CAC3495AD2130EC63A1 /* DeliveryTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -92,6 +93,7 @@
 		8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageProcessor.swift; sourceTree = "<group>"; };
 		90475B139AF1ADBE44FFD395 /* UserMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserMessage.swift; sourceTree = "<group>"; };
 		931E5D578511B02E3B117627 /* GiftBoxScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftBoxScene.swift; sourceTree = "<group>"; };
+		9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftBoxRigTests.swift; sourceTree = "<group>"; };
 		9E85D52F255CF7DA386F3E27 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		A7EB97D466C5036C49D282CB /* BundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BundleTests.swift; sourceTree = "<group>"; };
 		B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCode.swift; sourceTree = "<group>"; };
@@ -133,6 +135,7 @@
 				5F772CAC3495AD2130EC63A1 /* DeliveryTests.swift */,
 				10823C7DA67FF8FE0BF7C4B8 /* EmulatorTests.swift */,
 				27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */,
+				9E5EF4AF2FEC49B9C7003A90 /* GiftBoxRigTests.swift */,
 				530FB464DB36CD1CDB8EBD4A /* ImageProcessorTests.swift */,
 				E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */,
 				4F89C90F7427C50CE76BD244 /* OpeningSequenceTests.swift */,
@@ -457,6 +460,7 @@
 				F4A53C295D334285622F8AA6 /* DeliveryTests.swift in Sources */,
 				BA4C89E1D9E459E3D497008A /* EmulatorTests.swift in Sources */,
 				0F4891E3C98AD57B1F35A186 /* FirebaseBootstrapTests.swift in Sources */,
+				E7BC86E724554A77D0937CDA /* GiftBoxRigTests.swift in Sources */,
 				18F0984A0DC2024319CBB70F /* ImageProcessorTests.swift in Sources */,
 				C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */,
 				832FB1970C8B5F1EF3404C03 /* OpeningSequenceTests.swift in Sources */,

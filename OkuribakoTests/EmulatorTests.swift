@@ -14,7 +14,7 @@ struct EmulatorTests {
         let photo = Data((0..<480_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
         let content = BoxContent(message: "メリークリスマス🎁\n来年もよろしく", photoJPEG: photo)
         let box = makeBox(title: "今日の箱", openDate: Date(timeIntervalSinceNow: -60).roundedToSecond)
-        let code = try await Self.sender.send(box, content: content)
+        let code = try await Self.sender.sendNew(box, content: content)
         #expect(ShareCode.normalize(code) == code)
 
         let received = try await Self.receiver.receive(code: code)
@@ -26,18 +26,30 @@ struct EmulatorTests {
     }
 
     @Test func hidesContentUntilTheDay() async throws {
-        let code = try await Self.sender.send(makeBox(openDate: .now.addingTimeInterval(3600)), content: BoxContent(message: "まだ"))
+        let code = try await Self.sender.sendNew(makeBox(openDate: .now.addingTimeInterval(3600)), content: BoxContent(message: "まだ"))
         let received = try await Self.receiver.receive(code: code)
         await #expect(throws: DeliveryError.notYetOpen) { try await Self.receiver.fetchContent(for: received) }
     }
 
     @Test func onlyTheSenderCanDelete() async throws {
-        let code = try await Self.sender.send(makeBox(openDate: date("2026-01-01T00:00:00+09:00")), content: BoxContent(message: "消す"))
+        let code = try await Self.sender.sendNew(makeBox(openDate: date("2026-01-01T00:00:00+09:00")), content: BoxContent(message: "消す"))
         let received = try await Self.receiver.receive(code: code)
         await #expect(throws: DeliveryError.notOwner) { try await Self.receiver.delete(code: code) }
         try await Self.sender.delete(code: code)
         await #expect(throws: DeliveryError.notFound) { try await Self.receiver.receive(code: code) }
         await #expect(throws: DeliveryError.notFound) { try await Self.receiver.fetchContent(for: received) }
+    }
+
+    @Test func resendingWithTheSameCodeIsHarmless() async throws {
+        let box = makeBox(openDate: date("2026-01-01T00:00:00+09:00")), content = BoxContent(message: "一度だけ")
+        let code = try await Self.sender.sendNew(box, content: content)
+        try await Self.sender.send(box, content: content, code: code)
+        // 他の人は、同じコードを使えない
+        await #expect(throws: DeliveryError.codeTaken) {
+            try await Self.receiver.send(box, content: BoxContent(message: "横取り"), code: code)
+        }
+        let received = try await Self.receiver.receive(code: code)
+        #expect(try await Self.receiver.fetchContent(for: received) == content)
     }
 
     @Test func unknownCodeIsNotFound() async {
@@ -46,7 +58,7 @@ struct EmulatorTests {
 
     @Test func refusesOversizedBoxesBeforeSending() async {
         let content = BoxContent(message: "大きい", photoJPEG: Data(count: 800_000))
-        await #expect(throws: DeliveryError.tooLarge) { try await Self.sender.send(makeBox(), content: content) }
+        await #expect(throws: DeliveryError.tooLarge) { try await Self.sender.sendNew(makeBox(), content: content) }
     }
 }
 
@@ -56,10 +68,18 @@ struct OfflineTests {
     @Test(.timeLimit(.minutes(1))) func reportsOfflineWhenNothingAnswers() async {
         let delivery = FirebaseBootstrap.emulator(name: "offline", authPort: 9, firestorePort: 9)
         await #expect(throws: DeliveryError.offline) { try await delivery.receive(code: "K7QM3XPA") }
-        await #expect(throws: DeliveryError.offline) { try await delivery.send(makeBox(), content: BoxContent(message: "圏外")) }
+        await #expect(throws: DeliveryError.offline) { try await delivery.sendNew(makeBox(), content: BoxContent(message: "圏外")) }
     }
 }
 
 private extension Date {
     var roundedToSecond: Date { Date(timeIntervalSince1970: timeIntervalSince1970.rounded()) }
+}
+
+private extension FirestoreDelivery {
+    func sendNew(_ box: Box, content: BoxContent) async throws -> String {
+        let code = ShareCode.generate()
+        try await send(box, content: content, code: code)
+        return code
+    }
 }

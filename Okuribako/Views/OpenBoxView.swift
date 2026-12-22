@@ -96,7 +96,7 @@ struct OpenBoxView: View {
             GiftBoxScene(color: box.color, phase: sequence.phase, holdProgress: sequence.holdProgress)
                 .frame(height: 700)
                 .frame(height: 440)
-            LightBeam(isOn: sequence.phase >= .hinge)
+            LightBeam(isOn: sequence.phase >= .hinge && !reduceMotion)
         }
         .frame(height: 440)
         .contentShape(.rect)
@@ -216,7 +216,7 @@ struct OpenBoxView: View {
                 openAtOnce()
             }
         } catch {
-            preparation = .failed(userMessage(for: error))
+            preparation = .failed(openingMessage(for: error))
         }
     }
 

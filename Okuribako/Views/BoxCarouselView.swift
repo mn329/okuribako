@@ -47,7 +47,9 @@ struct BoxCarouselView: View {
         ) { box in
             Button("削除", role: .destructive) { delete(box) }
         } message: { box in
-            Text(box.shareCode != nil && box.origin == .created ? "相手がまだ受け取っていない場合、受け取れなくなります。" : "元に戻せません。")
+            Text(box.origin == .created && (box.shareCode ?? box.pendingShareCode) != nil
+                ? "相手がまだ開けていない場合、受け取ったあとでも、二度と開けられなくなります。"
+                : "元に戻せません。")
         }
         .alert("箱の削除", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
@@ -166,6 +168,7 @@ private struct BoxCarouselItem: View {
     let isCurrent: Bool
     let onOpen: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShowingDate = false
     @State private var refusals = 0
 
@@ -178,7 +181,7 @@ private struct BoxCarouselItem: View {
 
     var body: some View {
         BoxCardView(title: box.title, color: box.color, status: status, label: label, isAnimated: isCurrent)
-            .keyframeAnimator(initialValue: 0.0, trigger: refusals) { view, angle in
+            .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : refusals) { view, angle in
                 view.rotationEffect(.degrees(angle))
             } keyframes: { _ in
                 KeyframeTrack {

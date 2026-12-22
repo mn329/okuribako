@@ -29,6 +29,8 @@ struct SendBoxView: View {
         .task {
             code = box.shareCode
             do { file = BoxFileTransfer(title: box.title, data: try store.exportFile(box)) } catch { errorMessage = userMessage(for: error) }
+            // 送っている途中で閉じて、開き直したとき
+            if store.isSending(box) { await send() }
         }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
