@@ -43,7 +43,7 @@ final class OpeningSequence {
         holdProgress = 0
     }
 
-    /// 2 回目以降と、長押しできない人向け。ためとリボンを省く
+    /// 長押しできない人向け。ためとリボンを省く
     func replay(at time: TimeInterval) {
         guard phase <= .charging else { return }
         pressedAt = nil

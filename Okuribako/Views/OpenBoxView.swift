@@ -189,13 +189,10 @@ struct OpenBoxView: View {
 
     private func press() {
         guard preparation == .ready else { return }
-        if content.openedAt == nil {
-            sequence.press(at: Date.now.timeIntervalSinceReferenceDate)
-        } else {
-            openAtOnce()
-        }
+        sequence.press(at: Date.now.timeIntervalSinceReferenceDate)
     }
 
+    /// VoiceOver など、長押しできない人向け
     private func openAtOnce() {
         guard preparation == .ready, sequence.phase <= .charging else { return }
         if reduceMotion {
@@ -210,11 +207,6 @@ struct OpenBoxView: View {
         do {
             prepared = try await store.prepareForOpening(box)
             preparation = .ready
-            // 一度開けた箱は、待たせずに短い演出で開く
-            if content.openedAt != nil {
-                try? await Task.sleep(for: .seconds(0.7))
-                openAtOnce()
-            }
         } catch {
             preparation = .failed(openingMessage(for: error))
         }

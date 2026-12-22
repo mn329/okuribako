@@ -49,7 +49,7 @@ struct OpeningSequenceTests {
         #expect(sequence.phase == phase)
     }
 
-    @Test func reopeningSkipsTheHold() {
+    @Test func openingWithoutHoldingSkipsTheRibbon() {
         let sequence = OpeningSequence()
         sequence.replay(at: 100)
         #expect(sequence.phase == .lift)

@@ -27,6 +27,16 @@ final class OpeningTests: XCTestCase {
         app.buttons["閉じる"].firstMatch.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(card.label.contains("ひらいた箱"), card.label)
+
+        // もう一度開けるときも、勝手に開かず、長押しから始まる
+        card.tap()
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].waitForExistence(timeout: 5))
+        sleep(4)
+        let letter = app.staticTexts["開けてくれてありがとう。大切な日に、こんなふうにメッセージが届きます。"]
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].exists, "触るまで待っている")
+        XCTAssertFalse(letter.exists)
+        box.press(forDuration: 1.5)
+        XCTAssertTrue(letter.waitForExistence(timeout: 10))
     }
 
     /// 記事と README に載せる画面

@@ -78,7 +78,7 @@ struct BoxCardView: View {
         case .waiting: "開ける日まで"
         case .openDate: "に開けられます"
         case .ready: "タップして開ける"
-        case .opened: "タップしてもう一度読む"
+        case .opened: "タップしてもう一度開ける"
         }
     }
 
