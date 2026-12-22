@@ -3,21 +3,58 @@ import Foundation
 
 /// フレンドの情報を Firestore に置く。だれが何を書けるかは `firebase/firestore.rules` で守る
 extension FirestoreDelivery: FriendService {
-    func register(name: String, code: String) async throws {
+    func publish(_ profile: Profile) async throws {
         try await run { [self] in
-            let me = try await signIn(), reference = firestore.collection("friendCodes").document(code)
-            let isMine = try await transact { transaction, errorPointer in
+            let me = try await signIn(), person = person(me)
+            let codes = firestore.collection("friendCodes"), handles = firestore.collection("handles"), directory = firestore.collection("directory")
+            let taken = try await transact(returning: String.self) { transaction, errorPointer in
+                let previous: String?
                 do {
-                    let existing = try transaction.getDocument(reference)
-                    if existing.exists, existing.data()?["ownerUid"] as? String != me { return false }
+                    let code = try transaction.getDocument(codes.document(profile.code))
+                    if code.exists, code.data()?["ownerUid"] as? String != me { return "code" }
+                    if let handle = profile.handle {
+                        let existing = try transaction.getDocument(handles.document(handle))
+                        if existing.exists, existing.data()?["ownerUid"] as? String != me { return "handle" }
+                    }
+                    // 返事が途切れて端末が知らない ID も手放せるように、サーバーの記録を見る
+                    previous = try transaction.getDocument(person).data()?["handle"] as? String
                 } catch {
                     errorPointer?.pointee = error as NSError
                     return nil
                 }
-                transaction.setData(["ownerUid": me, "name": name], forDocument: reference)
-                return true
+                if let previous, previous != profile.handle {
+                    transaction.deleteDocument(handles.document(previous))
+                    transaction.deleteDocument(directory.document(previous))
+                }
+                let owner = ["ownerUid": me, "name": profile.name]
+                transaction.setData(owner, forDocument: codes.document(profile.code))
+                var data: [String: Any] = ["name": profile.name, "code": profile.code]
+                if let handle = profile.handle {
+                    data["handle"] = handle
+                    data["isListed"] = profile.isListed == true
+                    transaction.setData(owner, forDocument: handles.document(handle))
+                    if profile.isListed == true {
+                        transaction.setData(["ownerUid": me, "name": profile.name, "grams": UserID.grams(handle)], forDocument: directory.document(handle))
+                    } else {
+                        transaction.deleteDocument(directory.document(handle))
+                    }
+                }
+                transaction.setData(data, forDocument: person)
+                return ""
             }
-            guard isMine else { throw DeliveryError.codeTaken }
+            switch taken {
+            case "code": throw DeliveryError.codeTaken
+            case "handle": throw FriendError.handleTaken
+            default: break
+            }
+        }
+    }
+
+    func profile() async throws -> Profile? {
+        try await run { [self] in
+            let data = try await person(try await signIn()).getDocument(source: .server).data()
+            guard let name = data?["name"] as? String, let code = data?["code"] as? String else { return nil }
+            return Profile(name: name, code: code, handle: data?["handle"] as? String, isListed: data?["isListed"] as? Bool)
         }
     }
 
@@ -79,6 +116,8 @@ extension FirestoreDelivery: FriendService {
     func notify(_ friend: Friend, boxCode: String) async throws {
         try await run { [self] in
             let me = try await signIn(), reference = person(friend.id).collection("inbox").document(boxCode)
+            let box = try await firestore.collection("boxes").document(boxCode).getDocument(source: .server).data()
+            if let owner = box?["ownerUid"] as? String, owner != me { throw FriendError.notMyBox }
             try await refusable { try await self.write { $0.setData(["from": me], forDocument: reference) } }
         }
     }
@@ -99,7 +138,7 @@ extension FirestoreDelivery: FriendService {
         }
     }
 
-    func leave(code: String) async throws {
+    func leave(_ profile: Profile) async throws {
         try await run(limit: .seconds(60)) { [self] in
             let me = try await signIn()
             let friends = try await person(me).collection("friends").getDocuments(source: .server).documents
@@ -112,10 +151,98 @@ extension FirestoreDelivery: FriendService {
                 }
             }
             let inbox = try await person(me).collection("inbox").getDocuments(source: .server).documents
-            for reference in (friends + inbox).map(\.reference) { try await write { $0.deleteDocument(reference) } }
+            let requests = try await person(me).collection("requests").getDocuments(source: .server).documents
+            let sent = try await person(me).collection("sent").getDocuments(source: .server).documents
+            for request in sent {
+                let theirs = requestReference(to: request.documentID, from: me)
+                try await write { $0.deleteDocument(theirs) }
+            }
+            for reference in (friends + inbox + requests + sent).map(\.reference) { try await write { $0.deleteDocument(reference) } }
             // 途中で切れてもやり直せるように、コードは最後に消す
-            let reference = firestore.collection("friendCodes").document(code)
-            try await write { $0.deleteDocument(reference) }
+            let saved = try await person(me).getDocument(source: .server).data()?["handle"] as? String
+            var references: [DocumentReference] = []
+            for handle in Set([saved, profile.handle].compactMap { $0 }) {
+                references += [firestore.collection("directory").document(handle), firestore.collection("handles").document(handle)]
+            }
+            references += [person(me), firestore.collection("friendCodes").document(profile.code)]
+            for reference in references {
+                do {
+                    try await write { $0.deleteDocument(reference) }
+                } catch where Self.isPermissionDenied(error) {
+                    // ログイン情報を失ったあとなど、端末に残っていた登録が、いまの利用者のものではない
+                }
+            }
+        }
+    }
+
+    // MARK: - 検索と申請
+
+    func search(_ query: String) async throws -> [FoundUser] {
+        try await run { [self] in
+            let me = try await signIn()
+            let matches = firestore.collection("directory").whereField("grams", arrayContains: query).limit(to: 10)
+            return try await matches.getDocuments(source: .server).documents.compactMap { document in
+                let data = document.data()
+                guard let id = data["ownerUid"] as? String, id != me, let name = data["name"] as? String else { return nil }
+                return FoundUser(id: id, handle: document.documentID, name: name)
+            }
+        }
+    }
+
+    func request(_ friend: Friend, myName: String) async throws {
+        try await run { [self] in
+            let me = try await signIn(), mine = friendReference(of: me, friend.id)
+            let theirs = requestReference(to: friend.id, from: me), sent = sentReference(from: me, to: friend.id)
+            // 自分が外していた記録が残っていると、相手が承認できない
+            let isBlocked = try await mine.getDocument(source: .server).data()?["blocked"] as? Bool == true
+            do {
+                try await write {
+                    if isBlocked { $0.deleteDocument(mine) }
+                    $0.setData(["name": myName], forDocument: theirs)
+                    $0.setData(["name": friend.name], forDocument: sent)
+                }
+            } catch where Self.isPermissionDenied(error) {
+                // 相手の一覧には残っているので、自分が戻せば済む
+                guard isBlocked else { throw FriendError.refused }
+                try await refusable { try await self.write { $0.updateData(["blocked": false], forDocument: mine) } }
+            }
+        }
+    }
+
+    func requests() async throws -> [Friend] { try await people(in: "requests") }
+
+    func sentRequests() async throws -> [Friend] { try await people(in: "sent") }
+
+    func approve(_ friend: Friend, myName: String) async throws {
+        try await run { [self] in
+            let me = try await signIn()
+            let mine = friendReference(of: me, friend.id), theirs = friendReference(of: friend.id, me)
+            let request = requestReference(to: me, from: friend.id)
+            try await refusable {
+                try await self.write {
+                    $0.setData(["name": friend.name, "via": "approval", "blocked": false], forDocument: mine)
+                    $0.setData(["name": myName, "via": "approval", "blocked": false], forDocument: theirs)
+                    $0.deleteDocument(request)
+                }
+            }
+        }
+    }
+
+    func decline(_ friend: Friend) async throws {
+        try await run { [self] in
+            let request = requestReference(to: try await signIn(), from: friend.id)
+            try await write { $0.deleteDocument(request) }
+        }
+    }
+
+    func cancelRequest(to friend: Friend) async throws {
+        try await run { [self] in
+            let me = try await signIn()
+            let request = requestReference(to: friend.id, from: me), sent = sentReference(from: me, to: friend.id)
+            try await write {
+                $0.deleteDocument(request)
+                $0.deleteDocument(sent)
+            }
         }
     }
 
@@ -127,6 +254,22 @@ extension FirestoreDelivery: FriendService {
 
     private func friendReference(of owner: String, _ friend: String) -> DocumentReference {
         person(owner).collection("friends").document(friend)
+    }
+
+    private func requestReference(to id: String, from me: String) -> DocumentReference {
+        person(id).collection("requests").document(me)
+    }
+
+    private func sentReference(from me: String, to id: String) -> DocumentReference {
+        person(me).collection("sent").document(id)
+    }
+
+    private func people(in collection: String) async throws -> [Friend] {
+        try await run { [self] in
+            try await person(try await signIn()).collection(collection).getDocuments(source: .server).documents.compactMap { document in
+                (document.data()["name"] as? String).map { Friend(id: document.documentID, name: $0) }
+            }
+        }
     }
 
     /// 通信できないときに溜めて後から送らないよう、書くだけでもトランザクションを使う

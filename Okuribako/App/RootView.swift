@@ -1,14 +1,19 @@
+import GoogleSignIn
 import SwiftUI
 
 struct RootView: View {
     private enum SheetKind: String, Identifiable {
-        case create, receive, friends
+        case create, receive, friends, settings
         var id: Self { self }
     }
 
     @Environment(BoxStore.self) private var store
     @Environment(FriendStore.self) private var friends
+    @Environment(AccountStore.self) private var account
     @Environment(\.scenePhase) private var scenePhase
+    @State var isOnboarding: Bool
+    var onOnboarded: () -> Void
+
     @State private var tab = BoxOrigin.received
     @State private var sheet: SheetKind?
     @State private var notice: String?
@@ -26,6 +31,18 @@ struct RootView: View {
             }
         }
         .tint(.white)
+        .accessibilityHidden(isOnboarding)
+        // 届いたリンクを取りこぼさないように、一覧の上に重ねる
+        .overlay {
+            if isOnboarding {
+                OnboardingView {
+                    onOnboarded()
+                    withAnimation { isOnboarding = false }
+                }
+                .tint(.white)
+                .transition(.opacity)
+            }
+        }
         .preferredColorScheme(.dark)
         .sheet(item: $sheet) { kind in
             switch kind {
@@ -33,6 +50,7 @@ struct RootView: View {
             case .create: CreateBoxView { tab = .created }.overlay(alignment: .top) { noticeView }
             case .receive: ReceiveView(onReceived: announce)
             case .friends: FriendsView(invitation: invitation).onDisappear { invitation = nil }.overlay(alignment: .top) { noticeView }
+            case .settings: SettingsView().overlay(alignment: .top) { noticeView }
             }
         }
         .onOpenURL(perform: open)
@@ -60,7 +78,7 @@ struct RootView: View {
     }
 
     private func carousel(_ origin: BoxOrigin) -> some View {
-        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive }, onFriends: { sheet = .friends })
+        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive }, onFriends: { sheet = .friends }, onSettings: { sheet = .settings })
     }
 
     @ViewBuilder
@@ -79,6 +97,8 @@ struct RootView: View {
 
     /// 届いたファイルか、`okuribako://receive/…` のリンク
     private func open(_ url: URL) {
+        // Google のログイン画面から戻ってきた
+        if GIDSignIn.sharedInstance.handle(url) { return }
         if let id = BoxLink.id(from: url) {
             // ウィジェットから。もう消した箱なら、一覧を開くだけ
             guard let box = store.boxes.first(where: { $0.id == id }) else { return }
@@ -111,6 +131,7 @@ struct RootView: View {
 
     /// フレンドから届いた箱を取り込む。通信できなければ false
     private func collect() async -> Bool {
+        do { try await account.restoreIfNeeded() } catch { return false }
         guard let senders = try? await friends.collect(into: store) else { return false }
         if let first = senders.first {
             let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"

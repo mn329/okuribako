@@ -6,6 +6,8 @@ import WidgetKit
 struct OkuribakoApp: App {
     @State private var store: BoxStore
     @State private var friends: FriendStore
+    @State private var account: AccountStore
+    private let defaults: UserDefaults
 
     init() {
         let delivery = FirebaseBootstrap.start()
@@ -13,20 +15,37 @@ struct OkuribakoApp: App {
         let store = BoxStore(
             persistence: BoxPersistence(directory: directory), defaults: defaults, now: { .now }, delivery: delivery, onChange: Self.updateWidget
         )
+        // 途中で閉じても、次に開いたときに続けて出す
+        if !defaults.bool(forKey: "didSeed"), Self.showsOnboarding { defaults.set(true, forKey: Self.onboardingKey) }
         // 最初の描画より前に入れて、「まだ箱がありません」が一瞬見えるのを防ぐ
         store.seedIfNeeded()
         // アプリを更新した直後など、まだ渡していないとき
         Self.updateWidget(store.boxes)
         _store = State(initialValue: store)
-        _friends = State(initialValue: FriendStore(service: delivery, directory: directory))
+        let friends = FriendStore(service: delivery, directory: directory)
+        _friends = State(initialValue: friends)
+        _account = State(initialValue: AccountStore(service: delivery.map(FirebaseAccount.init), friends: friends))
+        self.defaults = defaults
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(isOnboarding: defaults.bool(forKey: Self.onboardingKey)) { defaults.set(false, forKey: Self.onboardingKey) }
                 .environment(store)
                 .environment(friends)
+                .environment(account)
         }
+    }
+
+    private static let onboardingKey = "isOnboarding"
+
+    /// UI テストは、頼まれたときだけ初回の画面を出す
+    private static var showsOnboarding: Bool {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["OKURIBAKO_TEST_STORE"] != nil { return environment["OKURIBAKO_ONBOARDING"] != nil }
+        #endif
+        return true
     }
 
     private static func storage() -> (URL, UserDefaults) {

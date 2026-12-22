@@ -24,7 +24,7 @@ final class FriendFlowTests: XCTestCase {
         field.tap()
         field.typeText(name + "\n")
         shoot("friend-0-join")
-        app.buttons["はじめる"].tap()
+        app.buttons["登録する"].tap()
         XCTAssertTrue(app.staticTexts["friend-code"].waitForExistence(timeout: 20))
     }
 

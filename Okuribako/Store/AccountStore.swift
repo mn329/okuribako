@@ -1,0 +1,73 @@
+import Foundation
+import Observation
+
+/// Apple / Google でのログイン。ログインしなくても、箱は送り合える
+@MainActor
+@Observable
+final class AccountStore {
+    private(set) var provider: AccountProvider?
+    /// もう使っているアカウントだったので、切り替えてよいか聞いている
+    var isAskingToSwitch = false
+
+    @ObservationIgnored private let service: (any AccountService)?
+    @ObservationIgnored private let friends: FriendStore
+    @ObservationIgnored private var hasRestored = false
+
+    init(service: (any AccountService)?, friends: FriendStore) {
+        self.service = service
+        self.friends = friends
+        provider = service?.provider
+    }
+
+    var isAvailable: Bool { service != nil }
+    var isSignedIn: Bool { provider != nil }
+
+    func signIn(_ token: SignInToken) async throws {
+        let service = try available()
+        do {
+            try await service.link(token)
+        } catch AccountError.alreadyUsed {
+            isAskingToSwitch = true
+            return
+        }
+        provider = service.provider
+        try await friends.restore()
+    }
+
+    /// ログインは残っているのに登録が無いとき（入れ直したあとや、途中で通信が切れたとき）に戻す
+    func restoreIfNeeded() async throws {
+        guard isSignedIn, !hasRestored, friends.profile == nil else { return }
+        try await friends.restore()
+        hasRestored = true
+    }
+
+    /// 切り替えると元の匿名の利用者には戻れないので、先にそのフレンド情報を片付ける
+    func switchToExisting() async throws {
+        let service = try available()
+        isAskingToSwitch = false
+        try await friends.leave()
+        try await service.switchToExisting()
+        provider = service.provider
+        try await friends.restore()
+    }
+
+    func signOut() throws {
+        try available().signOut()
+        provider = nil
+        try friends.forget()
+    }
+
+    func delete(confirmedBy token: SignInToken) async throws {
+        let service = try available()
+        try await service.confirm(token)
+        try await friends.leave()
+        try await service.deleteUser()
+        provider = nil
+        try friends.forget()
+    }
+
+    private func available() throws -> any AccountService {
+        guard let service else { throw DeliveryError.unavailable }
+        return service
+    }
+}

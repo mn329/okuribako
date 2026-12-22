@@ -5,11 +5,6 @@ import Observation
 @MainActor
 @Observable
 final class FriendStore {
-    struct Profile: Codable, Equatable {
-        var name: String
-        var code: String
-    }
-
     static let nameLimit = 20
 
     /// 端末に残す内容
@@ -23,6 +18,9 @@ final class FriendStore {
     private var saved: Saved
     var profile: Profile? { saved.profile }
     var friends: [Friend] { saved.friends }
+    /// 届いた申請と、承認を待っている申請
+    private(set) var requests: [Friend] = []
+    private(set) var sentRequests: [Friend] = []
 
     @ObservationIgnored private let service: (any FriendService)?
     /// 登録を失うとコードも相手も失うので、書き終わりを待てるファイルに置く
@@ -39,17 +37,27 @@ final class FriendStore {
 
     func join(name: String) async throws {
         let service = try available(), name = try valid(name)
+        // 前の登録がサーバーに残っていれば引き継ぐ。新しく作ると、コードとユーザー ID を失う
+        if let existing = try await service.profile() {
+            try save {
+                $0.profile = existing
+                $0.pendingCode = nil
+            }
+            try await refresh()
+            return try await rename(to: name)
+        }
         while true {
             let code = saved.pendingCode ?? ShareCode.generate()
             try save { $0.pendingCode = code }
+            let profile = Profile(name: name, code: code)
             do {
-                try await service.register(name: name, code: code)
+                try await service.publish(profile)
             } catch DeliveryError.codeTaken {
                 try save { $0.pendingCode = nil }
                 continue
             }
             try save {
-                $0.profile = Profile(name: name, code: code)
+                $0.profile = profile
                 $0.pendingCode = nil
             }
             return
@@ -57,11 +65,50 @@ final class FriendStore {
     }
 
     func rename(to name: String) async throws {
-        guard let profile else { return }
-        let service = try available(), name = try valid(name)
-        try await service.register(name: name, code: profile.code)
-        try save { $0.profile?.name = name }
-        try await service.rename(to: name, for: friends)
+        let name = try valid(name)
+        try await publish { $0.name = name }
+        try await available().rename(to: name, for: friends)
+    }
+
+    /// ユーザー ID を決める。前の ID は、ほかの人が使えるようになる
+    func setHandle(_ input: String, isListed: Bool) async throws {
+        guard let handle = UserID.normalize(input) else { throw FriendError.invalidHandle }
+        try await publish {
+            $0.handle = handle
+            $0.isListed = isListed
+        }
+    }
+
+    func setListed(_ isListed: Bool) async throws {
+        try await publish { $0.isListed = isListed }
+    }
+
+    private func publish(_ change: (inout Profile) -> Void) async throws {
+        guard let old = profile else { throw DeliveryError.unavailable }
+        var new = old
+        change(&new)
+        guard new != old else { return }
+        try await available().publish(new)
+        try save { $0.profile = new }
+    }
+
+    /// ログインしたあとに、サーバーの内容に合わせる
+    func restore() async throws {
+        let service = try available()
+        if let remote = try await service.profile() {
+            try save { $0.profile = remote }
+            try await refresh()
+        } else if let profile {
+            // 設定をサーバーに置く前の版で登録した人
+            try await service.publish(profile)
+        }
+    }
+
+    /// 端末に残した内容だけを消す
+    func forget() throws {
+        try save { $0 = Saved() }
+        requests = []
+        sentRequests = []
     }
 
     @discardableResult
@@ -83,13 +130,62 @@ final class FriendStore {
     /// 相手が追加してくれた分も含めて、一覧を取り直す
     func refresh() async throws {
         guard profile != nil else { return }
-        try setFriends(await available().friends())
+        let service = try available()
+        let current = try await service.friends()
+        try setFriends(current)
+        // コードでの追加など、別の道でフレンドになっていたら、残った申請を片付ける
+        let ids = Set(current.map(\.id))
+        var incoming: [Friend] = [], outgoing: [Friend] = []
+        for request in try await service.requests() {
+            if ids.contains(request.id) { try? await service.decline(request) } else { incoming.append(request) }
+        }
+        for request in try await service.sentRequests() {
+            if ids.contains(request.id) { try? await service.cancelRequest(to: request) } else { outgoing.append(request) }
+        }
+        requests = incoming
+        sentRequests = outgoing
     }
 
     func leave() async throws {
         guard let profile else { return }
-        try await available().leave(code: profile.code)
-        try save { $0 = Saved() }
+        try await available().leave(profile)
+        try forget()
+    }
+
+    // MARK: - 検索と申請
+
+    /// ID の一部で探す。短すぎるときは何も返さない
+    func search(_ input: String) async throws -> [FoundUser] {
+        let query = UserID.query(input)
+        guard query.count >= UserID.minimumQuery else { return [] }
+        // 名簿の索引は本人が書くので、本当に含まれているかを確かめる
+        return try await available().search(query).filter { $0.handle.contains(query) }.sorted { $0.handle < $1.handle }
+    }
+
+    func request(_ user: FoundUser) async throws {
+        guard let profile else { throw DeliveryError.unavailable }
+        let friend = Friend(id: user.id, name: user.name)
+        try await available().request(friend, myName: profile.name)
+        sentRequests = sentRequests.filter { $0.id != friend.id } + [friend]
+        // 自分が外していた相手なら、その場でフレンドに戻ることがある
+        try? await refresh()
+    }
+
+    func cancelRequest(to friend: Friend) async throws {
+        try await available().cancelRequest(to: friend)
+        sentRequests.removeAll { $0.id == friend.id }
+    }
+
+    func approve(_ friend: Friend) async throws {
+        guard let profile else { throw DeliveryError.unavailable }
+        try await available().approve(friend, myName: profile.name)
+        requests.removeAll { $0.id == friend.id }
+        try setFriends(friends.filter { $0.id != friend.id } + [friend])
+    }
+
+    func decline(_ friend: Friend) async throws {
+        try await available().decline(friend)
+        requests.removeAll { $0.id == friend.id }
     }
 
     // MARK: - 箱
@@ -108,7 +204,8 @@ final class FriendStore {
         isCollecting = true
         defer { isCollecting = false }
         let items = try await service.inbox()
-        guard !items.isEmpty else { return [] }
+        // 申請が届くのは、ユーザー ID を決めた人だけ
+        guard !items.isEmpty || profile?.handle != nil else { return [] }
         try await refresh()
         var senders: [String] = []
         for item in items {

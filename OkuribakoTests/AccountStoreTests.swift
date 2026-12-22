@@ -1,0 +1,210 @@
+import Foundation
+import Testing
+@testable import Okuribako
+
+@MainActor
+final class FakeAccountService: AccountService {
+    let friends: FakeFriendService
+    var provider: AccountProvider?
+    /// ほかの端末で使っているアカウントの利用者 ID
+    var existing: String?
+    var confirms = true
+    private(set) var isDeleted = false
+
+    init(_ friends: FakeFriendService) { self.friends = friends }
+
+    func link(_ token: SignInToken) async throws {
+        if existing != nil { throw AccountError.alreadyUsed }
+        provider = .google
+    }
+    func switchToExisting() async throws {
+        friends.me = existing!
+        provider = .google
+    }
+    func signOut() throws { provider = nil }
+    func confirm(_ token: SignInToken) async throws { if !confirms { throw AccountError.mismatch } }
+    func deleteUser() async throws { isDeleted = true }
+}
+
+@MainActor
+struct AccountStoreTests {
+    let server = FakeFriendServer()
+    let fixture = StoreFixture()
+    let token = SignInToken.google(idToken: "id", accessToken: "access")
+
+    private func make(me: String = "phone") -> (AccountStore, FriendStore, FakeAccountService) {
+        let service = FakeFriendService(server, me: me), account = FakeAccountService(service)
+        let friends = FriendStore(service: service, directory: fixture.directory)
+        return (AccountStore(service: account, friends: friends), friends, account)
+    }
+
+    @Test func signingInKeepsEverything() async throws {
+        let (account, friends, _) = make()
+        try await friends.join(name: "あおい")
+        let before = friends.profile
+        try await account.signIn(token)
+        #expect(account.isSignedIn)
+        #expect(friends.profile == before)
+    }
+
+    @Test func anotherPhoneGetsTheProfileBack() async throws {
+        let old = FriendStore(service: FakeFriendService(server, me: "account"), directory: StoreFixture().directory)
+        try await old.join(name: "あおい")
+        try await old.setHandle("aoi_1225", isListed: true)
+
+        let (account, friends, service) = make()
+        try await friends.join(name: "かり")
+        service.existing = "account"
+        try await account.signIn(token)
+        // 確認するまでは、何も変えない
+        #expect(account.isAskingToSwitch && !account.isSignedIn)
+        #expect(friends.profile?.name == "かり")
+        try await account.switchToExisting()
+        #expect(friends.profile == old.profile)
+        // 元の匿名の利用者のコードは残さない
+        #expect(server.codes.count == 1)
+    }
+
+    /// アプリを消すと登録のファイルは消えるが、ログインは端末に残る
+    private func reinstalled() async throws -> (AccountStore, FriendStore, Profile) {
+        let (old, before, _) = make()
+        try await before.join(name: "あおい")
+        try await old.signIn(token)
+        try await before.setHandle("aoi_1225", isListed: true)
+        let service = FakeFriendService(server, me: "phone"), account = FakeAccountService(service)
+        account.provider = .google
+        let friends = FriendStore(service: service, directory: StoreFixture().directory)
+        return (AccountStore(service: account, friends: friends), friends, before.profile!)
+    }
+
+    @Test func reinstallingBringsTheProfileBackAtLaunch() async throws {
+        let (account, friends, before) = try await reinstalled()
+        #expect(account.isSignedIn && friends.profile == nil)
+        try await account.restoreIfNeeded()
+        #expect(friends.profile == before)
+    }
+
+    @Test func joiningAgainKeepsTheCodeAndID() async throws {
+        let (_, friends, before) = try await reinstalled()
+        try await friends.join(name: "あおちゃん")
+        #expect(friends.profile?.code == before.code && friends.profile?.handle == "aoi_1225")
+        #expect(friends.profile?.name == "あおちゃん" && server.profiles["phone"]?.name == "あおちゃん")
+        #expect(server.codes.count == 1)
+    }
+
+    @Test func signingOutKeepsTheServerSide() async throws {
+        let (account, friends, _) = make()
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        try account.signOut()
+        #expect(friends.profile == nil && !account.isSignedIn)
+        #expect(server.profiles.count == 1)
+    }
+
+    @Test func deletingNeedsTheSameAccount() async throws {
+        let (account, friends, service) = make()
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        service.confirms = false
+        await #expect(throws: AccountError.mismatch) { try await account.delete(confirmedBy: token) }
+        #expect(server.profiles.count == 1 && !service.isDeleted)
+        service.confirms = true
+        try await account.delete(confirmedBy: token)
+        #expect(server.profiles.isEmpty && server.codes.isEmpty && service.isDeleted)
+        #expect(friends.profile == nil && !account.isSignedIn)
+    }
+
+    /// 前の版で登録した内容を、読めずに捨ててしまわない
+    @Test func readsRegistrationsFromThePreviousVersion() throws {
+        try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+        let json = #"{"profile":{"name":"あおい","code":"K7QM3XPA"},"friends":[{"id":"b","name":"みなみ"}]}"#
+        try Data(json.utf8).write(to: fixture.directory.appending(path: "friends.json"))
+        let (_, friends, _) = make()
+        #expect(friends.profile == Profile(name: "あおい", code: "K7QM3XPA"))
+        #expect(friends.friends.count == 1)
+    }
+}
+
+@MainActor
+struct SearchTests {
+    let server = FakeFriendServer()
+
+    private func store(_ me: String, _ handle: String? = nil, isListed: Bool = true) async throws -> FriendStore {
+        let store = FriendStore(service: FakeFriendService(server, me: me), directory: StoreFixture().directory)
+        try await store.join(name: me)
+        if let handle { try await store.setHandle(handle, isListed: isListed) }
+        return store
+    }
+
+    @Test func findsByAnyPartOfTheID() async throws {
+        let me = try await store("me", "me_minami")
+        _ = try await store("a", "minami_1225")
+        _ = try await store("b", "love_minami")
+        _ = try await store("hidden", "minami_secret", isListed: false)
+        _ = try await store("liar", "advertising")
+        #expect(try await me.search("@Minami").map(\.handle) == ["love_minami", "minami_1225"])
+        #expect(try await me.search("1225").map(\.id) == ["a"])
+        let before = server.requests
+        #expect(try await me.search("mi").isEmpty)
+        #expect(server.requests == before)
+    }
+
+    @Test func handlesAreUniqueAndCanBeHidden() async throws {
+        let me = try await store("me"), a = try await store("a", "minami_1225")
+        await #expect(throws: FriendError.handleTaken) { try await me.setHandle("Minami_1225", isListed: true) }
+        #expect(me.profile?.handle == nil)
+        try await a.setListed(false)
+        #expect(try await me.search("minami").isEmpty)
+    }
+
+    @Test func nobodyBecomesAFriendWithoutApproval() async throws {
+        let a = try await store("a", "aoi_1225"), b = try await store("b", "minami")
+        let found = try #require(try await a.search("minami").first)
+        try await a.request(found)
+        #expect(a.sentRequests.map(\.id) == ["b"])
+        #expect(a.friends.isEmpty)
+        try await b.refresh()
+        #expect(b.requests.map(\.id) == ["a"])
+        #expect(b.friends.isEmpty)
+        try await b.approve(b.requests[0])
+        #expect(b.requests.isEmpty && b.friends.map(\.id) == ["a"])
+        try await a.refresh()
+        #expect(a.friends.map(\.id) == ["b"] && a.sentRequests.isEmpty)
+    }
+
+    @Test func requestsCanBeDeclinedOrCancelled() async throws {
+        let a = try await store("a", "aoi_1225"), b = try await store("b", "minami")
+        let found = try #require(try await a.search("minami").first)
+        try await a.request(found)
+        try await b.refresh()
+        try await b.decline(b.requests[0])
+        #expect(b.requests.isEmpty && b.friends.isEmpty)
+        try await a.request(found)
+        try await a.cancelRequest(to: a.sentRequests[0])
+        try await b.refresh()
+        #expect(b.requests.isEmpty)
+    }
+
+    /// 申請したあとにコードで追加したら、申請は片付ける
+    @Test func requestsDisappearOnceFriends() async throws {
+        let a = try await store("a", "aoi_1225"), b = try await store("b", "minami")
+        try await a.request(#require(try await a.search("minami").first))
+        try await b.add(code: #require(a.profile?.code))
+        try await b.refresh()
+        try await a.refresh()
+        #expect(b.requests.isEmpty && a.sentRequests.isEmpty)
+        #expect(server.asks["b"]?.isEmpty == true)
+    }
+
+    @Test(arguments: [("@Minami_1225", "minami_1225"), ("abcd", "abcd"), ("a23456789012345", "a23456789012345")])
+    func acceptsUserIDs(input: String, id: String) { #expect(UserID.normalize(input) == id) }
+
+    @Test(arguments: ["abc", "a234567890123456", "1minami", "_minami", "mi-nami", "みなみです", "mi nami", ""])
+    func rejectsUserIDs(input: String) { #expect(UserID.normalize(input) == nil) }
+
+    @Test func indexesEveryPart() {
+        #expect(UserID.grams("abcde") == ["abc", "abcd", "abcde", "bcd", "bcde", "cde"])
+        // サーバーのルールの上限（120）に収まる
+        #expect(UserID.grams("abcdefghijklmno").count == 91)
+    }
+}

@@ -349,3 +349,12 @@ test("匿名のままでは申請できず、外された人も申請できな�
   await updateDoc(friendRef(login("receiver"), "receiver", "sender"), { blocked: true });
   await assertFails(ask("sender", "receiver"));
 });
+
+test("匿名から始めてログインした人も、ログイン済みとして扱う。無い ID を消しても失敗しない", async () => {
+  const linked = env.authenticatedContext("receiver", { firebase: { sign_in_provider: "anonymous", identities: { "google.com": ["1"] } } }).firestore();
+  const guest = env.authenticatedContext("guest", { firebase: { sign_in_provider: "anonymous", identities: {} } }).firestore();
+  await assertSucceeds(deleteDoc(handleRef(linked)));
+  await assertSucceeds(deleteDoc(directoryRef(linked)));
+  await assertSucceeds(setDoc(handleRef(linked), owned("receiver")));
+  await assertFails(setDoc(handleRef(guest, "guest_1"), owned("guest")));
+});

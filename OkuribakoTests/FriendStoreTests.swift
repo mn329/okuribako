@@ -8,13 +8,16 @@ final class FakeFriendServer {
     var codes: [String: Friend] = [:]
     var lists: [String: [String: (name: String, blocked: Bool)]] = [:]
     var inboxes: [String: [InboxItem]] = [:]
+    var profiles: [String: Profile] = [:]
+    /// [届け先: [申請した人: 名前]]
+    var asks: [String: [String: String]] = [:]
     var requests = 0
 }
 
 @MainActor
 final class FakeFriendService: FriendService {
     let server: FakeFriendServer
-    let me: String
+    var me: String
     var losesReply = false
 
     init(_ server: FakeFriendServer, me: String) {
@@ -22,12 +25,36 @@ final class FakeFriendService: FriendService {
         self.me = me
     }
 
-    func register(name: String, code: String) async throws {
+    func publish(_ profile: Profile) async throws {
         server.requests += 1
-        if let owner = server.codes[code]?.id, owner != me { throw DeliveryError.codeTaken }
-        server.codes[code] = Friend(id: me, name: name)
+        if let owner = server.codes[profile.code]?.id, owner != me { throw DeliveryError.codeTaken }
+        if let handle = profile.handle, server.profiles.contains(where: { $0.key != me && $0.value.handle == handle }) { throw FriendError.handleTaken }
+        server.codes[profile.code] = Friend(id: me, name: profile.name)
+        server.profiles[me] = profile
         if losesReply { throw DeliveryError.offline }
     }
+    func profile() async throws -> Profile? { server.profiles[me] }
+    func search(_ query: String) async throws -> [FoundUser] {
+        server.requests += 1
+        // 索引を偽って、関係ない検索にも出てくる人がいる
+        return server.profiles.filter { $0.key != me && $0.value.isListed == true && ($0.value.handle!.contains(query) || $0.key == "liar") }
+            .map { FoundUser(id: $0.key, handle: $0.value.handle!, name: $0.value.name) }
+    }
+    func request(_ friend: Friend, myName: String) async throws {
+        if server.lists[friend.id]?[me] != nil { throw FriendError.refused }
+        server.asks[friend.id, default: [:]][me] = myName
+    }
+    func requests() async throws -> [Friend] { (server.asks[me] ?? [:]).map { Friend(id: $0.key, name: $0.value) } }
+    func sentRequests() async throws -> [Friend] {
+        server.asks.filter { $0.value[me] != nil }.map { Friend(id: $0.key, name: server.profiles[$0.key]?.name ?? "?") }
+    }
+    func approve(_ friend: Friend, myName: String) async throws {
+        guard server.asks[me]?.removeValue(forKey: friend.id) != nil else { throw FriendError.refused }
+        server.lists[friend.id, default: [:]][me] = (myName, false)
+        server.lists[me, default: [:]][friend.id] = (friend.name, false)
+    }
+    func decline(_ friend: Friend) async throws { server.asks[me]?[friend.id] = nil }
+    func cancelRequest(to friend: Friend) async throws { server.asks[friend.id]?[me] = nil }
     func rename(to name: String, for friends: [Friend]) async throws {
         for friend in friends { server.lists[friend.id]?[me]?.name = name }
     }
@@ -53,8 +80,9 @@ final class FakeFriendService: FriendService {
         return server.inboxes[me] ?? []
     }
     func clear(_ item: InboxItem) async throws { server.inboxes[me]?.removeAll { $0 == item } }
-    func leave(code: String) async throws {
-        server.codes[code] = nil
+    func leave(_ profile: Profile) async throws {
+        server.codes[profile.code] = nil
+        server.profiles[me] = nil
         server.lists[me] = nil
     }
 }

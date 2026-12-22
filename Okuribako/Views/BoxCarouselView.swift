@@ -8,6 +8,7 @@ struct BoxCarouselView: View {
     var onCreate: () -> Void
     var onReceive: () -> Void
     var onFriends: () -> Void
+    var onSettings: () -> Void
 
     @Environment(BoxStore.self) private var store
     @Environment(FriendStore.self) private var friends
@@ -28,20 +29,7 @@ struct BoxCarouselView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.night)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
-                }
-                if friends.isAvailable {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("フレンド", systemImage: "person.2", action: onFriends)
-                    }
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("箱を作る", systemImage: "plus", action: onCreate)
-                }
-            }
+            .toolbar { toolbar }
         }
         // 作った箱・届いた箱を、すぐ目の前に出す。このタブを初めて開くときにも効かせる
         .onChange(of: newBoxID, initial: true) { _, id in
@@ -69,6 +57,26 @@ struct BoxCarouselView: View {
         }
         .alert("箱の削除", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button("受け取る", systemImage: "square.and.arrow.down", action: onReceive)
+        }
+        ToolbarSpacer(.fixed, placement: .topBarLeading)
+        ToolbarItem(placement: .topBarLeading) {
+            Button("設定", systemImage: "gearshape", action: onSettings)
+        }
+        if friends.isAvailable {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("フレンド", systemImage: "person.2", action: onFriends).badge(friends.requests.count)
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("箱を作る", systemImage: "plus", action: onCreate)
         }
     }
 

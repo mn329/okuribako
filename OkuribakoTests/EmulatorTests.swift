@@ -78,9 +78,9 @@ struct EmulatorTests {
     @Test func friendsExchangeBoxesUntilRemoved() async throws {
         let a = Self.sender, b = Self.receiver
         let codeA = ShareCode.generate(), codeB = ShareCode.generate()
-        try await a.register(name: "あおい", code: codeA)
-        try await b.register(name: "みなみ", code: codeB)
-        await #expect(throws: DeliveryError.codeTaken) { try await a.register(name: "横取り", code: codeB) }
+        try await a.publish(Profile(name: "あおい", code: codeA))
+        try await b.publish(Profile(name: "みなみ", code: codeB))
+        await #expect(throws: DeliveryError.codeTaken) { try await a.publish(Profile(name: "横取り", code: codeB)) }
         await #expect(throws: FriendError.notFound) { try await a.lookup(code: ShareCode.generate()) }
 
         let friendB = try await a.lookup(code: codeB)
@@ -114,12 +114,107 @@ struct EmulatorTests {
         try await b.add(friendA, code: codeA, myName: "みなみ")
         try await a.notify(friendB, boxCode: box)
 
-        try await a.leave(code: codeA)
+        try await a.leave(Profile(name: "あおい", code: codeA))
         #expect(try await a.friends().isEmpty)
         #expect(try await a.inbox().isEmpty)
         #expect(try await b.friends().isEmpty)
         await #expect(throws: FriendError.notFound) { try await b.lookup(code: codeA) }
-        try await b.leave(code: codeB)
+        try await b.leave(Profile(name: "みなみ", code: codeB))
+    }
+
+    private func google(_ name: String) -> SignInToken {
+        .google(idToken: #"{"sub":"\#(name)","email":"\#(name)@example.com","email_verified":true}"#, accessToken: "")
+    }
+
+    /// 匿名 → ログイン → 別の端末 → 削除まで、同じ利用者でいられる
+    @Test func accountFollowsThePersonToAnotherPhone() async throws {
+        let name = "u\(UInt32.random(in: 1...9_999_999))"
+        let phone = FirebaseBootstrap.emulator(name: "phone-\(name)"), other = FirebaseBootstrap.emulator(name: "other-\(name)")
+        let account = FirebaseAccount(phone), otherAccount = FirebaseAccount(other)
+        let anonymous = try await phone.signIn()
+        let profile = Profile(name: "あおい", code: ShareCode.generate())
+        try await phone.publish(profile)
+        // 匿名のままでは、ID を取れない
+        var named = profile
+        named.handle = name
+        named.isListed = true
+        await #expect(throws: (any Error).self) { try await phone.publish(named) }
+
+        #expect(account.provider == nil)
+        try await account.link(google(name))
+        #expect(account.provider == .google)
+        #expect(try await phone.signIn() == anonymous)
+        // ログインした直後に取れる
+        try await phone.publish(named)
+
+        _ = try await other.signIn()
+        await #expect(throws: AccountError.alreadyUsed) { try await otherAccount.link(google(name)) }
+        // ログイン情報を失った端末には、アカウントの登録が残っている。片付けても、アカウントのものは消えない
+        try await other.leave(named)
+        try await otherAccount.switchToExisting()
+        #expect(try await other.signIn() == anonymous)
+        #expect(try await other.profile() == named)
+
+        await #expect(throws: AccountError.mismatch) { try await otherAccount.confirm(google("someone-\(name)")) }
+        try await otherAccount.confirm(google(name))
+        try await other.leave(named)
+        try await otherAccount.deleteUser()
+        #expect(otherAccount.provider == nil)
+        #expect(try await other.profile() == nil)
+    }
+
+    @Test func findsPeopleAndWaitsForApproval() async throws {
+        let tag = "\(UInt32.random(in: 100_000...999_999))"
+        let a = FirebaseBootstrap.emulator(name: "a-\(tag)"), b = FirebaseBootstrap.emulator(name: "b-\(tag)")
+        try await FirebaseAccount(a).link(google("a\(tag)"))
+        try await FirebaseAccount(b).link(google("b\(tag)"))
+        let profileA = Profile(name: "あおい", code: ShareCode.generate(), handle: "aoi\(tag)", isListed: false)
+        var profileB = Profile(name: "みなみ", code: ShareCode.generate(), handle: "minami\(tag)", isListed: true)
+        try await a.publish(profileA)
+        try await b.publish(profileB)
+        await #expect(throws: FriendError.handleTaken) {
+            try await a.publish(Profile(name: "あおい", code: profileA.code, handle: profileB.handle, isListed: true))
+        }
+
+        // ID の途中でも見つかる。検索に出ない人は見つからない
+        let found = try #require(try await a.search("nami\(tag)").first)
+        #expect(found.handle == "minami\(tag)" && found.name == "みなみ")
+        #expect(try await b.search("aoi\(tag)").isEmpty)
+
+        let friendB = Friend(id: found.id, name: found.name)
+        try await a.request(friendB, myName: "あおい")
+        #expect(try await a.sentRequests() == [friendB])
+        #expect(try await b.friends().isEmpty)
+        let friendA = try #require(try await b.requests().first)
+        try await b.approve(friendA, myName: "みなみ")
+        #expect(try await b.requests().isEmpty)
+        #expect(try await a.friends() == [friendB])
+        #expect(try await b.friends() == [friendA])
+        await #expect(throws: FriendError.refused) { try await a.request(friendB, myName: "あおい") }
+        try await a.cancelRequest(to: friendB)
+
+        // 外した本人が申請すると戻る。外された側は申請できない
+        try await a.remove(friendB)
+        await #expect(throws: FriendError.refused) { try await b.request(friendA, myName: "みなみ") }
+        try await a.request(friendB, myName: "あおい")
+        #expect(try await a.friends() == [friendB])
+
+        // ID を変えると、前の ID は空く
+        profileB.handle = "nana\(tag)"
+        try await b.publish(profileB)
+        #expect(try await a.search("minami\(tag)").isEmpty)
+        #expect(try await a.search("nana\(tag)").count == 1)
+        profileB.isListed = false
+        try await b.publish(profileB)
+        #expect(try await a.search("nana\(tag)").isEmpty)
+
+        // 前のアカウントで送った箱は、届けられない理由を区別する
+        let box = try await b.sendNew(makeBox(), content: BoxContent(message: "前の箱"))
+        await #expect(throws: FriendError.notMyBox) { try await a.notify(friendB, boxCode: box) }
+
+        try await a.leave(profileA)
+        try await b.leave(profileB)
+        #expect(try await b.profile() == nil)
     }
 }
 

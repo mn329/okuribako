@@ -8,7 +8,7 @@ final class FirestoreDelivery: BoxDelivery {
     /// 写真を含むので、遅い回線でも終わるように長めに待つ
     private static let contentTimeout: Duration = .seconds(60)
 
-    private let auth: Auth
+    let auth: Auth
     let firestore: Firestore
 
     init(auth: Auth, firestore: Firestore) {
@@ -121,12 +121,16 @@ final class FirestoreDelivery: BoxDelivery {
 
     /// 中の処理は Firestore のスレッドで呼ばれるので、`@Sendable` にして MainActor から切り離す
     func transact(_ update: @escaping @Sendable (Transaction, NSErrorPointer) -> Any?) async throws -> Bool {
+        try await transact(returning: Bool.self, update) ?? false
+    }
+
+    func transact<T: Sendable>(returning: T.Type, _ update: @escaping @Sendable (Transaction, NSErrorPointer) -> Any?) async throws -> T? {
         try await withCheckedThrowingContinuation { continuation in
             firestore.runTransaction(update) { @Sendable result, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
-                    continuation.resume(returning: result as? Bool ?? false)
+                    continuation.resume(returning: result as? T)
                 }
             }
         }

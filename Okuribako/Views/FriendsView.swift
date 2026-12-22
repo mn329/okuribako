@@ -24,25 +24,30 @@ struct FriendsForm: View {
     var invitation: String?
 
     @Environment(FriendStore.self) private var friends
+    @Environment(AccountStore.self) private var account
     @State private var name = ""
     @State private var input = ""
-    @State private var isWorking = false
+    @State private var query = ""
+    /// nil なら、まだ探していない
+    @State private var results: [FoundUser]?
+    @State private var runner = ActionRunner()
     @State private var isRenaming = false
     @State private var isLeaving = false
     @State private var removing: Friend?
-    @State private var errorMessage: String?
 
     private var code: String? { ShareCode.normalize(input) }
 
     var body: some View {
         Form {
             if let profile = friends.profile {
+                if !friends.requests.isEmpty { requestSection }
+                if !friends.friends.isEmpty { listSection }
                 mySection(profile)
                 addSection
-                listSection
+                searchSection(profile)
                 leaveSection
             } else {
-                joinSection
+                NameSection(runner: runner)
             }
         }
         .navigationTitle("フレンド")
@@ -50,43 +55,29 @@ struct FriendsForm: View {
         .onAppear { if input.isEmpty, let invitation { input = ShareCode.display(invitation) } }
         // 相手が追加してくれた分を出す。通信できなければ、前の一覧のまま
         .task { try? await friends.refresh() }
-        .refreshable { await perform { try await friends.refresh() } }
-        .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
-            Text(errorMessage ?? "")
-        }
+        .refreshable { await runner.perform { try await friends.refresh() } }
+        .errorAlert(runner)
         .alert("名前を変える", isPresented: $isRenaming) {
             TextField("名前", text: $name)
-            Button("変更") { Task { await perform { try await friends.rename(to: name) } } }
+            Button("変更") { runner.run { try await friends.rename(to: name) } }
             Button("キャンセル", role: .cancel) {}
         }
         .confirmationDialog(
             "\(removing?.name ?? "")さんを外しますか？",
             isPresented: Binding(presenting: $removing), titleVisibility: .visible, presenting: removing
         ) { friend in
-            Button("フレンドから外す", role: .destructive) { Task { await perform { try await friends.remove(friend) } } }
+            Button("フレンドから外す", role: .destructive) { runner.run { try await friends.remove(friend) } }
         } message: { _ in
             Text("この相手からは、フレンドとして箱が届かなくなります。相手のほうから追加し直すこともできません。")
         }
         .confirmationDialog("フレンド機能をやめますか？", isPresented: $isLeaving, titleVisibility: .visible) {
-            Button("やめて情報を消す", role: .destructive) { Task { await perform { try await friends.leave() } } }
+            Button("やめて情報を消す", role: .destructive) { runner.run { try await friends.leave() } }
         } message: {
             Text("名前、コード、フレンドの一覧をサーバーから消します。届いた箱と、送った箱は残ります。")
         }
     }
 
-    private var joinSection: some View {
-        Section {
-            TextField("名前（ニックネーム）", text: $name).submitLabel(.done)
-            Button { Task { await perform { try await friends.join(name: name) } } } label: { progressLabel("はじめる") }
-                .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || isWorking)
-        } header: {
-            Text("あなたの名前")
-        } footer: {
-            Text("フレンドになると、次からは相手を選ぶだけで箱を届けられます。\n名前は、あなたのフレンドコードを知っている人に表示されます。サーバー（Firebase）に保存されます。")
-        }
-    }
-
-    private func mySection(_ profile: FriendStore.Profile) -> some View {
+    private func mySection(_ profile: Profile) -> some View {
         Section {
             Text(ShareCode.display(profile.code))
                 .font(.system(.title, design: .monospaced, weight: .bold))
@@ -114,8 +105,8 @@ struct FriendsForm: View {
                 .keyboardType(.asciiCapable)
                 .submitLabel(.done)
                 .accessibilityLabel("相手のフレンドコード")
-            Button(action: add) { progressLabel("フレンドに追加") }
-                .disabled(code == nil || isWorking)
+            Button(action: add) { ProgressLabel("フレンドに追加", isWorking: runner.isWorking) }
+                .disabled(code == nil || runner.isWorking)
         } header: {
             Text("コードで追加")
         } footer: {
@@ -123,9 +114,97 @@ struct FriendsForm: View {
         }
     }
 
+    private var requestSection: some View {
+        Section {
+            ForEach(friends.requests) { person in
+                HStack {
+                    Label(person.name, systemImage: "person.crop.circle.badge.questionmark")
+                    Spacer()
+                    Button("承認") { runner.run { try await friends.approve(person) } }
+                        .buttonStyle(.borderedProminent)
+                        .foregroundStyle(.black)
+                        .accessibilityLabel("\(person.name)さんを承認")
+                    Button("断る") { runner.run { try await friends.decline(person) } }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel("\(person.name)さんを断る")
+                }
+                .disabled(runner.isWorking)
+            }
+        } header: {
+            Text("届いた申請")
+        } footer: {
+            Text("名前は、相手が自分で決めたものです。心当たりのない人は断ってください。相手には知らされません。")
+        }
+    }
+
+    @ViewBuilder
+    private func searchSection(_ profile: Profile) -> some View {
+        if account.isSignedIn {
+            Section {
+                TextField("minami", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .submitLabel(.search)
+                    .onSubmit(search)
+                    .onChange(of: query) { results = nil }
+                    .accessibilityLabel("探すユーザーID")
+                Button(action: search) { ProgressLabel("探す", isWorking: runner.isWorking) }
+                    .disabled(UserID.query(query).count < UserID.minimumQuery || runner.isWorking)
+                if let results {
+                    if results.isEmpty { Text("見つかりませんでした").foregroundStyle(.secondary) }
+                    ForEach(results) { resultRow($0) }
+                }
+                ForEach(friends.sentRequests) { person in
+                    HStack {
+                        Label("\(person.name)さんの承認待ち", systemImage: "hourglass")
+                        Spacer()
+                        Button("取り消す") { runner.run { try await friends.cancelRequest(to: person) } }.buttonStyle(.borderless)
+                    }
+                }
+            } header: {
+                Text("ユーザーIDで探す")
+            } footer: {
+                Text("ID の一部（3 文字以上）で探せます。見つかるのは、検索に出ることを選んだ人だけです。相手が承認すると、フレンドになります。" + (profile.handle == nil ? "\n自分も見つけてもらうには、設定でユーザーIDを決めてください。" : ""))
+            }
+        } else {
+            AccountSection(runner: runner)
+        }
+    }
+
+    private func resultRow(_ user: FoundUser) -> some View {
+        HStack {
+            VStack(alignment: .leading) {
+                Text(user.name)
+                Text("@\(user.handle)").font(.footnote).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if friends.friends.contains(where: { $0.id == user.id }) {
+                Text("フレンド").foregroundStyle(.secondary)
+            } else if friends.sentRequests.contains(where: { $0.id == user.id }) {
+                Text("申請中").foregroundStyle(.secondary)
+            } else {
+                Button("申請") { runner.run { try await request(user) } }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("\(user.name)さんに申請")
+            }
+        }
+    }
+
+    private func search() {
+        runner.run { results = try await friends.search(query) }
+    }
+
+    private func request(_ user: FoundUser) async throws {
+        do {
+            try await friends.request(user)
+        } catch FriendError.refused {
+            throw FriendError.cannotRequest
+        }
+    }
+
     private var listSection: some View {
         Section("フレンド") {
-            if friends.friends.isEmpty { Text("まだフレンドがいません").foregroundStyle(.secondary) }
             ForEach(friends.friends) { friend in
                 HStack {
                     Label(friend.name, systemImage: "person.crop.circle.fill")
@@ -142,18 +221,11 @@ struct FriendsForm: View {
 
     private var leaveSection: some View {
         Section {
-            Button("フレンド機能をやめる", role: .destructive) { isLeaving = true }.disabled(isWorking)
+            Button("フレンド機能をやめる", role: .destructive) { isLeaving = true }.disabled(runner.isWorking)
         }
     }
 
-    private func progressLabel(_ title: String) -> some View {
-        HStack {
-            Text(title)
-            if isWorking { Spacer(); ProgressView() }
-        }
-    }
-
-    private func message(_ profile: FriendStore.Profile) -> String {
+    private func message(_ profile: Profile) -> String {
         """
         「おくりばこ」でフレンドになりましょう🎁
         アプリの「フレンド」でコード \(ShareCode.display(profile.code)) を入力してください
@@ -164,17 +236,10 @@ struct FriendsForm: View {
     private func add() {
         guard let code else { return }
         Task {
-            await perform {
+            await runner.perform {
                 try await friends.add(code: code)
                 input = ""
             }
         }
-    }
-
-    private func perform(_ operation: () async throws -> Void) async {
-        guard !isWorking else { return }
-        isWorking = true
-        defer { isWorking = false }
-        do { try await operation() } catch { errorMessage = userMessage(for: error) }
     }
 }

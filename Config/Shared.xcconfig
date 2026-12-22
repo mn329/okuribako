@@ -1,2 +1,4 @@
 // Team ID など個人の設定は Config/Local.xcconfig に書く（コミットしない）
+// Google ログインから戻るための URL。無ければ、Google のボタンを出さない
+GOOGLE_URL_SCHEME = okuribako-google
 #include? "Local.xcconfig"
