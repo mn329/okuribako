@@ -82,6 +82,7 @@ targets:
       - path: OkuribakoWidget
         excludes: ["Info.plist"]
       - Okuribako/Models/Box.swift
+      - Okuribako/Models/LetterStyle.swift
       - Okuribako/Models/WidgetSnapshot.swift
     entitlements:
       path: Config/Widget.entitlements

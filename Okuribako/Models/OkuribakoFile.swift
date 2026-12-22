@@ -8,7 +8,7 @@ enum OkuribakoFileError: Error, Equatable {
 struct OkuribakoFile: Codable, Sendable {
     static let currentSchemaVersion = 2
 
-    /// 2 で思い出の写真を加えた。使っていなければ 1 のままにして、古いアプリでも開けるようにする
+    /// 2 で思い出の写真と 5 つの色を加えた。使っていなければ 1 のままにして、古いアプリでも開けるようにする
     var schemaVersion: Int
     var id: UUID
     var title: String
@@ -17,20 +17,23 @@ struct OkuribakoFile: Codable, Sendable {
     var color: BoxColor
     var photoJPEG: Data?
     var memories: [Data]?
+    /// 読めなくても箱は開けられるので、版は上げない
+    var letter: LetterStyle?
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, title, message, openDate, color
+        case schemaVersion, id, title, message, openDate, color, letter
         case photoJPEG = "photoBase64"
         case memories = "memoriesBase64"
     }
 
     init(box: Box, photoJPEG: Data?, memories: [Data] = []) {
-        schemaVersion = memories.isEmpty ? 1 : 2
+        schemaVersion = memories.isEmpty && !box.color.isNew ? 1 : 2
         id = box.id
         title = box.title
         message = box.message
         openDate = box.openDate
         color = box.color
+        letter = box.letter
         self.photoJPEG = photoJPEG
         self.memories = memories.isEmpty ? nil : memories
     }

@@ -15,11 +15,15 @@ struct OpenBoxView: View {
     @State private var sequence = OpeningSequence()
     @State private var preparation = Preparation.loading
     @State private var prepared: Box?
+    @State private var photo: UIImage?
     @State private var memories: [UIImage] = []
     @State private var isSending = false
 
     private var content: Box { prepared ?? box }
-    /// 箱が奥へ沈み、背景が生成りに変わる
+    private var style: LetterStyle { content.letter ?? LetterStyle() }
+    /// 明るい便箋を読んでいる
+    private var isBright: Bool { sequence.phase == .read && !style.paper.isDark }
+    /// 箱が奥へ沈み、背景が便箋に合わせた色に変わる
     private var isLetterArriving: Bool { sequence.letterElapsed >= 2.56 }
 
     var body: some View {
@@ -32,9 +36,10 @@ struct OpenBoxView: View {
                 .animation(.easeInOut(duration: 0.7), value: isLetterArriving)
             memoryCloud
             letter
+            if sequence.phase >= .hinge { EffectView(effect: style.effect, isOnLight: isLetterArriving && !style.paper.isDark).ignoresSafeArea() }
             controls
         }
-        .preferredColorScheme(sequence.phase == .read ? .light : .dark)
+        .preferredColorScheme(isBright ? .light : .dark)
         .background { ticker }
         .task { await prepare() }
         .onChange(of: sequence.phase) { _, phase in
@@ -60,7 +65,7 @@ struct OpenBoxView: View {
     private var background: some View {
         ZStack {
             RadialGradient(colors: [Color(hex: 0x2A1A2E), .night], center: .init(x: 0.5, y: 0.42), startRadius: 0, endRadius: 420)
-            Color(hex: 0xF4EFE6)
+            style.paper.desk
                 .opacity(isLetterArriving ? 1 : 0)
                 .animation(.easeInOut(duration: 0.8), value: isLetterArriving)
         }
@@ -170,7 +175,7 @@ struct OpenBoxView: View {
     private var letter: some View {
         if sequence.phase >= .rise {
             let flight = LetterFlight.at(sequence.letterElapsed)
-            LetterView(box: content, photoURL: store.photoURL(for: content, thumbnail: false), memories: memories, revealed: sequence.letterElapsed >= 2.9)
+            LetterView(box: content, photo: photo, memories: memories, revealed: sequence.letterElapsed >= 2.9)
                 .shadow(color: .black.opacity(0.16), radius: 24, y: 16)
                 .padding(.horizontal, 16)
                 .padding(.top, 64)
@@ -192,7 +197,7 @@ struct OpenBoxView: View {
             }
         }
         .labelStyle(.iconOnly)
-        .foregroundStyle(sequence.phase == .read ? .black : .white)
+        .foregroundStyle(isBright ? .black : .white)
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
         .controlSize(.large)
@@ -234,6 +239,7 @@ struct OpenBoxView: View {
         do {
             let prepared = try await store.prepareForOpening(box)
             self.prepared = prepared
+            photo = store.photoURL(for: prepared, thumbnail: false).flatMap { UIImage(contentsOfFile: $0.path) }
             memories = store.memoryURLs(for: prepared).compactMap { UIImage(contentsOfFile: $0.path) }
             sequence.memoryCount = memories.count
             preparation = .ready

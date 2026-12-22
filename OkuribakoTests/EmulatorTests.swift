@@ -29,7 +29,8 @@ struct EmulatorTests {
         // いちばん大きい写真 1 枚と、思い出 6 枚
         let content = BoxContent(
             message: String(repeating: "あ", count: 2000), photoJPEG: Data(count: 500_000),
-            memories: (0..<6).map { Data(repeating: $0, count: 150_000) }
+            memories: (0..<6).map { Data(repeating: $0, count: 150_000) },
+            letter: LetterStyle(paper: .night, font: .round, effect: .snow)
         )
         let code = try await Self.sender.sendNew(makeBox(openDate: date("2026-01-01T00:00:00+09:00")), content: content)
         let received = try await Self.receiver.receive(code: code)

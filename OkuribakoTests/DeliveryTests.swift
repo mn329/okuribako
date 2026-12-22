@@ -116,6 +116,23 @@ struct DeliveryTests {
         #expect(try store.memoryURLs(for: prepared).map { try Data(contentsOf: $0) } == memories)
     }
 
+    /// 手紙の見た目も、開けるまでのお楽しみ
+    @Test func letterStyleArrivesWithTheContent() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        var box = makeBox()
+        box.letter = LetterStyle(paper: .night, effect: .snow)
+        try store.add(box, photo: nil)
+        _ = try await store.receive(code: try await store.send(box))
+        #expect(store.boxes[1].letter == nil)
+        #expect(try await store.prepareForOpening(store.boxes[1]).letter == box.letter)
+        #expect(store.boxes[1].letter == box.letter)
+
+        let file = try store.exportFile(box)
+        try await store.delete(store.boxes[0])
+        guard case .added(let id) = try await store.importFile(file) else { Issue.record("取り込めない"); return }
+        #expect(store.boxes.first { $0.id == id }?.letter == box.letter)
+    }
+
     @Test func openingOfflineLeavesTheBoxClosed() async throws {
         let (store, code) = try await storeWithSentBox()
         _ = try await store.receive(code: code)

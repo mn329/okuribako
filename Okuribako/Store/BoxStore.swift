@@ -136,7 +136,7 @@ final class BoxStore {
         if let existing = received(where: { $0.sourceID == file.id }) { return .duplicate(existing.id) }
         let box = Box(
             title: file.title, message: file.message, openDate: file.openDate, color: file.color,
-            origin: .received, createdAt: now(), sourceID: file.id
+            origin: .received, createdAt: now(), sourceID: file.id, letter: file.letter
         )
         try add(box, photo: photo, memories: memories)
         return .added(box.id)
@@ -164,7 +164,7 @@ final class BoxStore {
         while true {
             guard let box = boxes.first(where: { $0.id == id }) else { throw DeliveryError.notFound }
             let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
-            let content = BoxContent(message: box.message, photoJPEG: photo, memories: try memoryData(of: box))
+            let content = BoxContent(message: box.message, photoJPEG: photo, memories: try memoryData(of: box), letter: box.letter)
             let code = box.pendingShareCode ?? ShareCode.generate()
             try update(id) { $0.pendingShareCode = code }
             do {
@@ -201,6 +201,7 @@ final class BoxStore {
         guard let delivery else { throw DeliveryError.unavailable }
         let content = try await delivery.fetchContent(for: prepared)
         prepared.message = content.message
+        prepared.letter = content.letter
         if let jpeg = content.photoJPEG {
             let names = try persistence.writePhoto(try await processPhoto(jpeg), id: box.id)
             prepared.photoFileName = names.photo

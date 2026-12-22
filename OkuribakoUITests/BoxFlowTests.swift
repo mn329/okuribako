@@ -151,6 +151,62 @@ final class BoxFlowTests: XCTestCase {
         for _ in 0..<4 where !(app.buttons["黒"].exists && app.buttons["黒"].isHittable) { app.swipeUp() }
     }
 
+    /// 開ける日より前でも、テンプレートの仕上がりを見られる
+    func testPreviewsTheChristmasLetter() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["クリスマス"].waitForExistence(timeout: 5))
+        app.buttons["クリスマス"].tap()
+        for _ in 0..<5 where !(app.buttons["letter-sample"].exists && app.buttons["letter-sample"].isHittable) { app.swipeUp() }
+        sleep(1)
+        shoot("template-customize")
+        app.buttons["letter-sample"].tap()
+        XCTAssertTrue(app.buttons["プレビューを閉じる"].waitForExistence(timeout: 5))
+        sleep(7)
+        shoot("template-snow")
+        app.buttons["プレビューを閉じる"].tap()
+        XCTAssertTrue(app.buttons["保存"].waitForExistence(timeout: 5))
+    }
+
+    /// 便箋・書体・演出を選び、プレビューで確かめてから開ける
+    func testCustomizesTheLetter() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["誕生日"].tap()
+        for _ in 0..<5 where !(app.buttons["演出 雪"].exists && app.buttons["演出 雪"].isHittable) { app.swipeUp() }
+        XCTAssertTrue(app.buttons["演出 紙吹雪"].isSelected, "テンプレートに合わせて選ばれる")
+        app.buttons["演出 雪"].tap()
+        app.buttons["明朝"].tap()
+        sleep(1)
+        shoot("letter-0-form")
+        app.buttons["便箋 夜空"].tap()
+        XCTAssertTrue(app.buttons["便箋 夜空"].isSelected)
+        app.buttons["letter-sample"].tap()
+        XCTAssertTrue(app.buttons["プレビューを閉じる"].waitForExistence(timeout: 5))
+        sleep(6)
+        shoot("letter-1-night")
+        app.buttons["プレビューを閉じる"].tap()
+        for (paper, effect) in [("生成り", "雪"), ("桜色", "花びら")] {
+            app.buttons["便箋 \(paper)"].tap()
+            app.buttons["演出 \(effect)"].tap()
+            app.buttons["letter-sample"].tap()
+            XCTAssertTrue(app.buttons["プレビューを閉じる"].waitForExistence(timeout: 5))
+            sleep(6)
+            shoot("letter-2-\(effect)")
+            app.buttons["プレビューを閉じる"].tap()
+        }
+        app.buttons["保存"].tap()
+        let card = app.descendants(matching: .any)["box-お誕生日おめでとう"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        card.tap()
+        let box = app.descendants(matching: .any)["gift-box"]
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].waitForExistence(timeout: 10))
+        box.press(forDuration: 1.6)
+        XCTAssertTrue(app.buttons["送る"].waitForExistence(timeout: 15))
+        sleep(6)
+        shoot("letter-3-opened")
+    }
+
     /// 消した箱のウィジェットを押しても、エラーを出さずに一覧を開く
     func testUnknownBoxLinkIsHarmless() {
         XCUIDevice.shared.system.open(URL(string: "okuribako://box/5C7B0C0E-7C7B-4B1C-9F6E-0D8C3C1B2A11")!)

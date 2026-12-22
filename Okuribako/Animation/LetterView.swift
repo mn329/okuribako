@@ -3,13 +3,15 @@ import SwiftUI
 /// 箱から出てくる手紙
 struct LetterView: View {
     let box: Box
-    let photoURL: URL?
+    let photo: UIImage?
     let memories: [UIImage]
     /// 写真のピントが合い、本文が浮かんでくる
     let revealed: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var viewing: MemoryIndex?
+
+    private var style: LetterStyle { box.letter ?? LetterStyle() }
 
     var body: some View {
         ScrollView {
@@ -21,17 +23,18 @@ struct LetterView: View {
                     .padding(.top, 20)
                     .modifier(Rise(revealed: revealed, order: 0))
                 Text(box.title)
-                    .font(.system(.title, design: .serif, weight: .bold))
+                    .font(style.font.title)
                     .padding(.top, 4)
                     .modifier(Rise(revealed: revealed, order: 1))
                     .accessibilityAddTraits(.isHeader)
-                Text(box.message)
-                    .font(.system(.body, design: .serif))
-                    .lineSpacing(9)
-                    .foregroundStyle(Color(hex: 0x2C2C2E))
-                    .textRenderer(LineReveal(progress: revealed ? 1 : 0))
-                    .animation(reduceMotion ? nil : .linear(duration: 2.4).delay(0.5), value: revealed)
-                    .padding(.top, 12)
+                if !box.message.isEmpty {
+                    Text(box.message)
+                        .font(style.font.body)
+                        .lineSpacing(9)
+                        .textRenderer(LineReveal(progress: revealed ? 1 : 0))
+                        .animation(reduceMotion ? nil : .linear(duration: 2.4).delay(0.5), value: revealed)
+                        .padding(.top, 12)
+                }
                 if !memories.isEmpty { album.modifier(Rise(revealed: revealed, order: 6)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -39,17 +42,17 @@ struct LetterView: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .foregroundStyle(Color(hex: 0x1C1C1E))
-        .background(Color(hex: 0xFFFDF8))
+        .foregroundStyle(style.paper.ink)
+        .background(style.paper.color)
         .clipShape(.rect(cornerRadius: 36))
-        .environment(\.colorScheme, .light)
+        .environment(\.colorScheme, style.paper.isDark ? .dark : .light)
         .fullScreenCover(item: $viewing) { MemoryViewer(images: memories, index: $0.id) }
     }
 
     private var album: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("思い出")
-                .font(.system(.headline, design: .serif))
+                .font(style.font.headline)
                 .accessibilityAddTraits(.isHeader)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                 ForEach(memories.indices, id: \.self) { index in
@@ -68,8 +71,8 @@ struct LetterView: View {
 
     private var hero: some View {
         Group {
-            if let photoURL, let image = UIImage(contentsOfFile: photoURL.path) {
-                Image(uiImage: image)
+            if let photo {
+                Image(uiImage: photo)
                     .resizable()
                     .scaledToFit()
                     .accessibilityLabel("箱に入っていた写真")

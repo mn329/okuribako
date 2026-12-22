@@ -49,7 +49,10 @@ final class FirestoreDelivery: BoxDelivery {
             do {
                 let snapshot = try await contentReference(code).getDocument(source: .server)
                 guard let data = snapshot.data(), let message = data["message"] as? String else { throw DeliveryError.notFound }
-                var content = BoxContent(message: message, photoJPEG: Self.photo(in: data))
+                var content = BoxContent(
+                    message: message, photoJPEG: Self.photo(in: data),
+                    letter: (data["letter"] as? [String: String]).map(LetterStyle.init(fields:))
+                )
                 for reference in memoryReferences(code).prefix(data["memoryCount"] as? Int ?? 0) {
                     // 無ければ、読んでいる間に送り主が消した
                     let memory = try await reference.getDocument(source: .server).data().flatMap(Self.photo)
@@ -91,6 +94,7 @@ final class FirestoreDelivery: BoxDelivery {
         let boxReference = boxReference(code), contentReference = contentReference(code)
         let title = box.title, color = box.color.rawValue, openAt = Timestamp(date: box.openDate)
         let message = content.message, photo = content.photoJPEG?.base64EncodedString()
+        let letter = content.letter?.fields
         let memories = Array(zip(memoryReferences(code), content.memories.map { $0.base64EncodedString() }))
         return try await transact { transaction, errorPointer in
             do {
@@ -106,6 +110,7 @@ final class FirestoreDelivery: BoxDelivery {
             ], forDocument: boxReference)
             var data: [String: Any] = ["message": message, "ownerUid": owner, "memoryCount": memories.count]
             data["photoBase64"] = photo
+            data["letter"] = letter
             transaction.setData(data, forDocument: contentReference)
             // 1 つのドキュメントには入りきらないので、1 枚ずつ分ける
             for (reference, photo) in memories {

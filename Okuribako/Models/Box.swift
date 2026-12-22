@@ -30,6 +30,8 @@ struct Box: Identifiable, Codable, Hashable, Sendable {
     var isContentFetched = true
     /// ファイルで受け取った箱の、送り主側での id。重複判定に使う
     var sourceID: UUID?
+    /// 手紙の見た目。前の版で保存した箱と、まだ中身が届いていない箱には無い
+    var letter: LetterStyle?
 }
 
 extension Box {
@@ -53,11 +55,15 @@ struct BoxContent: Sendable, Equatable {
     var photoJPEG: Data?
     /// 思い出の写真。演出で浮かぶ順
     var memories: [Data] = []
+    var letter: LetterStyle?
 
     static let maxMemories = 6
 }
 
 extension BoxColor {
+    /// 最初の版には無かった色
+    var isNew: Bool { ![.red, .blue, .green, .gold, .purple].contains(self) }
+
     var base: Color { Color(hex: palette.base) }
 
     /// 3×3 の MeshGradient 用

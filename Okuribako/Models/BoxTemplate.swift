@@ -6,6 +6,7 @@ struct BoxDraft: Equatable {
     var message = ""
     var color = BoxColor.red
     var openDate: Date
+    var letter = LetterStyle()
 }
 
 /// 贈る場面ごとのひな形。文は下書きで、自由に書き換えられる
@@ -24,6 +25,7 @@ struct BoxTemplate: Identifiable, Equatable {
     let title: String
     let message: String
     let color: BoxColor
+    let letter: LetterStyle
     let day: Day
 
     var id: String { name }
@@ -32,42 +34,42 @@ struct BoxTemplate: Identifiable, Equatable {
         BoxTemplate(
             name: "クリスマス", symbol: "snowflake", title: "メリークリスマス",
             message: "メリークリスマス。\n今年も一緒に過ごしてくれてありがとう。\nすてきな一日になりますように。",
-            color: .green, day: .fixed(month: 12, day: 25)
+            color: .green, letter: LetterStyle(paper: .night, effect: .snow), day: .fixed(month: 12, day: 25)
         ),
         BoxTemplate(
             name: "誕生日", symbol: "birthday.cake", title: "お誕生日おめでとう",
             message: "お誕生日おめでとう。\n笑顔いっぱいの一年になりますように。\nこれからもよろしくね。",
-            color: .gold, day: .chosen
+            color: .gold, letter: LetterStyle(font: .round, effect: .confetti), day: .chosen
         ),
         BoxTemplate(
             name: "記念日", symbol: "heart", title: "ふたりの記念日",
             message: "今日で、またひとつ記念日を迎えられたね。\nいつもそばにいてくれてありがとう。\nこれからもよろしく。",
-            color: .red, day: .chosen
+            color: .red, letter: LetterStyle(paper: .cherry, effect: .hearts), day: .chosen
         ),
         BoxTemplate(
             name: "お正月", symbol: "sunrise", title: "あけましておめでとう",
             message: "あけましておめでとう。\n昨年はありがとう。\n今年もよろしくお願いします。",
-            color: .red, day: .fixed(month: 1, day: 1)
+            color: .red, letter: LetterStyle(effect: .sparkles), day: .fixed(month: 1, day: 1)
         ),
         BoxTemplate(
             name: "バレンタイン", symbol: "heart.circle", title: "ハッピーバレンタイン",
             message: "いつもありがとう。\n今日は、日ごろの気持ちを届けます。",
-            color: .purple, day: .fixed(month: 2, day: 14)
+            color: .purple, letter: LetterStyle(paper: .cherry, font: .round, effect: .hearts), day: .fixed(month: 2, day: 14)
         ),
         BoxTemplate(
             name: "母の日", symbol: "camera.macro", title: "お母さん、ありがとう",
             message: "いつもありがとう。\nなかなか言えないけれど、感謝しています。\n体に気をつけて、元気でいてね。",
-            color: .red, day: .sunday(month: 5, week: 2)
+            color: .red, letter: LetterStyle(paper: .cherry, effect: .petals), day: .sunday(month: 5, week: 2)
         ),
         BoxTemplate(
             name: "父の日", symbol: "mug", title: "お父さん、ありがとう",
             message: "いつもありがとう。\nなかなか言えないけれど、感謝しています。\nたまにはゆっくり休んでね。",
-            color: .blue, day: .sunday(month: 6, week: 3)
+            color: .blue, letter: LetterStyle(paper: .sky, effect: .sparkles), day: .sunday(month: 6, week: 3)
         ),
         BoxTemplate(
             name: "ありがとう", symbol: "hands.clap", title: "ありがとう",
             message: "いつも助けてくれてありがとう。\n言葉にして伝えたくて、この箱を贈ります。",
-            color: .blue, day: .chosen
+            color: .blue, letter: LetterStyle(paper: .leaf, font: .round, effect: .petals), day: .chosen
         ),
     ]
 
@@ -93,6 +95,7 @@ struct BoxTemplate: Identifiable, Equatable {
         if draft.title.isEmpty || draft.title == previous?.title { draft.title = title }
         if draft.message.isEmpty || draft.message == previous?.message { draft.message = message }
         draft.color = color
+        draft.letter = letter
         if let date = openDate(from: now, calendar: calendar) { draft.openDate = date }
         return draft
     }

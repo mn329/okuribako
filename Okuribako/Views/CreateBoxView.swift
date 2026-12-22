@@ -18,6 +18,7 @@ struct CreateBoxView: View {
     @State private var memories: [Memory] = []
     @State private var isLoadingMemories = false
     @State private var isConfirmingDiscard = false
+    @State private var isPreviewing = false
     @State private var errorMessage: String?
 
     private var trimmedTitle: String { draft.title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -64,6 +65,20 @@ struct CreateBoxView: View {
                 }
 
                 Section("箱の色") { colorPicker }
+
+                Section {
+                    letterSample
+                    paperPicker
+                    Picker("書体", selection: $draft.letter.font) {
+                        ForEach(LetterFont.allCases, id: \.self) { Text($0.name) }
+                    }
+                    .pickerStyle(.segmented)
+                    effectPicker
+                } header: {
+                    Text("開けたあとのカード")
+                } footer: {
+                    Text("見本をタップすると、開けたあとの画面を確かめられます。")
+                }
             }
             .scrollDismissesKeyboard(.immediately)
             .navigationTitle("新しい箱")
@@ -85,6 +100,9 @@ struct CreateBoxView: View {
         }
         .preferredColorScheme(.dark)
         .interactiveDismissDisabled(hasDraft)
+        .fullScreenCover(isPresented: $isPreviewing) {
+            LetterPreview(box: draftBox, photo: photo.flatMap { UIImage(data: $0.full) }, memories: memories.map(\.image))
+        }
         .task(id: pickerItem) { await loadPhoto() }
         .task(id: memoryItems) { await loadMemories() }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
@@ -112,18 +130,87 @@ struct CreateBoxView: View {
                             template = option
                         }
                     } label: {
-                        Label(option.name, systemImage: option.symbol)
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 10)
-                            .foregroundStyle(option == template ? .black : .white)
-                            .background(option == template ? .white : Color(hex: 0x2C2C2E), in: .capsule)
+                        chip(option.name, symbol: option.symbol, isSelected: option == template)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(option == template ? .isSelected : [])
                 }
             }
             .padding(.horizontal, 4)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+    }
+
+    private func chip(_ name: String, symbol: String, isSelected: Bool) -> some View {
+        Label(name, systemImage: symbol)
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .foregroundStyle(isSelected ? .black : .white)
+            .background(isSelected ? .white : Color(hex: 0x3A3A3C), in: .capsule)
+    }
+
+    // MARK: - 開けたあとのカード
+
+    private var letterSample: some View {
+        Button { isPreviewing = true } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(trimmedTitle.isEmpty ? "タイトル" : trimmedTitle).font(draft.letter.font.title).lineLimit(1)
+                Text(draft.message.isEmpty ? "ここにメッセージが入ります。" : draft.message)
+                    .font(draft.letter.font.body)
+                    .lineLimit(2, reservesSpace: true)
+            }
+            .multilineTextAlignment(.leading)
+            .foregroundStyle(draft.letter.paper.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .background(draft.letter.paper.color)
+            .overlay { EffectView(effect: draft.letter.effect, isOnLight: !draft.letter.paper.isDark, head: 5).id(draft.letter.effect) }
+            .clipShape(.rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("開けたあとのカードを見る")
+        .accessibilityIdentifier("letter-sample")
+    }
+
+    private var paperPicker: some View {
+        HStack {
+            ForEach(LetterPaper.allCases, id: \.self) { option in
+                let isSelected = option == draft.letter.paper
+                Button { draft.letter.paper = option } label: {
+                    VStack(spacing: 6) {
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(option.color)
+                            .strokeBorder(option.desk, lineWidth: 4)
+                            .frame(width: 38, height: 48)
+                            .padding(4)
+                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.white, lineWidth: isSelected ? 2.5 : 0) }
+                        Text(option.name).font(.caption2).foregroundStyle(isSelected ? .white : .gray)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("便箋 \(option.name)")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var effectPicker: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(OpeningEffect.allCases, id: \.self) { option in
+                    let isSelected = option == draft.letter.effect
+                    Button { draft.letter.effect = option } label: {
+                        chip(option.name, symbol: option.symbol, isSelected: isSelected)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("演出 \(option.name)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
         }
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
@@ -255,13 +342,16 @@ struct CreateBoxView: View {
         }
     }
 
-    private func save() {
-        let box = Box(
+    private var draftBox: Box {
+        Box(
             title: trimmedTitle, message: draft.message, openDate: Calendar.current.startOfDay(for: draft.openDate),
-            color: draft.color, origin: .created, createdAt: .now
+            color: draft.color, origin: .created, createdAt: .now, letter: draft.letter
         )
+    }
+
+    private func save() {
         do {
-            try store.add(box, photo: photo, memories: memories.map(\.jpeg))
+            try store.add(draftBox, photo: photo, memories: memories.map(\.jpeg))
             dismiss()
             onSaved()
         } catch {
