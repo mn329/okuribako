@@ -1,0 +1,178 @@
+import FirebaseAuth
+import FirebaseFirestore
+import Foundation
+
+/// 箱を Firestore 経由で届ける。写真は Base64 にしてドキュメントに同梱する（Spark プランで動かすため）
+@MainActor
+final class FirestoreDelivery: BoxDelivery {
+    private static let timeout: Duration = .seconds(15)
+
+    private let auth: Auth
+    private let firestore: Firestore
+
+    init(auth: Auth, firestore: Firestore) {
+        self.auth = auth
+        self.firestore = firestore
+    }
+
+    func send(_ box: Box, content: BoxContent) async throws -> String {
+        guard content.payloadSize < BoxContent.maxPayloadSize else { throw DeliveryError.tooLarge }
+        return try await run { [self] in
+            let owner = try await signIn()
+            while true {
+                let code = ShareCode.generate()
+                if try await create(box, content: content, code: code, owner: owner) { return code }
+            }
+        }
+    }
+
+    func receive(code: String) async throws -> Box {
+        try await run { [self] in
+            _ = try await signIn()
+            let snapshot = try await boxReference(code).getDocument(source: .server)
+            guard
+                let data = snapshot.data(),
+                let title = data["title"] as? String,
+                let openAt = data["openAt"] as? Timestamp
+            else { throw DeliveryError.notFound }
+            return Box(
+                title: title, message: "", openDate: openAt.dateValue(),
+                color: (data["color"] as? String).flatMap(BoxColor.init) ?? .red,
+                origin: .received, createdAt: .now, shareCode: code, isContentFetched: false
+            )
+        }
+    }
+
+    func fetchContent(for box: Box) async throws -> BoxContent {
+        guard let code = box.shareCode else { throw DeliveryError.notFound }
+        return try await run { [self] in
+            _ = try await signIn()
+            do {
+                let snapshot = try await contentReference(code).getDocument(source: .server)
+                guard let data = snapshot.data(), let message = data["message"] as? String else { throw DeliveryError.notFound }
+                return BoxContent(message: message, photoJPEG: (data["photoBase64"] as? String).flatMap { Data(base64Encoded: $0) })
+            } catch where Self.isPermissionDenied(error) {
+                // 送り主が箱を消した場合も拒否されるので、見分ける
+                let exists = try await boxReference(code).getDocument(source: .server).exists
+                throw exists ? DeliveryError.notYetOpen : DeliveryError.notFound
+            }
+        }
+    }
+
+    func delete(code: String) async throws {
+        try await run { [self] in
+            let owner = try await signIn()
+            let snapshot = try await boxReference(code).getDocument(source: .server)
+            guard let data = snapshot.data() else { throw DeliveryError.notFound }
+            guard data["ownerUid"] as? String == owner else { throw DeliveryError.notOwner }
+            let box = boxReference(code), content = contentReference(code)
+            // 箱を消しても下の階層は残るので、両方を消す
+            _ = try await transact { transaction, _ in
+                transaction.deleteDocument(content)
+                transaction.deleteDocument(box)
+                return true
+            }
+        }
+    }
+
+    // MARK: -
+
+    /// 箱と中身を同時に書く。コードが使われていたら false。
+    /// トランザクションは通信できないと失敗するので、「後から勝手に送られる」ことがない
+    private func create(_ box: Box, content: BoxContent, code: String, owner: String) async throws -> Bool {
+        let boxReference = boxReference(code), contentReference = contentReference(code)
+        let title = box.title, color = box.color.rawValue, openAt = Timestamp(date: box.openDate)
+        let message = content.message, photo = content.photoJPEG?.base64EncodedString()
+        return try await transact { transaction, errorPointer in
+            do {
+                guard try !transaction.getDocument(boxReference).exists else { return false }
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+            transaction.setData([
+                "title": title, "color": color, "openAt": openAt, "ownerUid": owner,
+                "createdAt": FieldValue.serverTimestamp(), "schemaVersion": 1,
+            ], forDocument: boxReference)
+            var data: [String: Any] = ["message": message, "ownerUid": owner]
+            data["photoBase64"] = photo
+            transaction.setData(data, forDocument: contentReference)
+            return true
+        }
+    }
+
+    /// 中の処理は Firestore のスレッドで呼ばれるので、`@Sendable` にして MainActor から切り離す
+    private func transact(_ update: @escaping @Sendable (Transaction, NSErrorPointer) -> Any?) async throws -> Bool {
+        try await withCheckedThrowingContinuation { continuation in
+            firestore.runTransaction(update) { @Sendable result, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: result as? Bool ?? false)
+                }
+            }
+        }
+    }
+
+    private func boxReference(_ code: String) -> DocumentReference {
+        firestore.collection("boxes").document(code)
+    }
+
+    private func contentReference(_ code: String) -> DocumentReference {
+        boxReference(code).collection("content").document("main")
+    }
+
+    private func signIn() async throws -> String {
+        if let user = auth.currentUser { return user.uid }
+        return try await auth.signInAnonymously().user.uid
+    }
+
+    /// 時間切れと、Firebase のエラーの言い換えをまとめて行う
+    private func run<T: Sendable>(_ operation: @escaping @MainActor () async throws -> T) async throws -> T {
+        do {
+            return try await withTimeout(Self.timeout, operation)
+        } catch {
+            throw Self.translate(error)
+        }
+    }
+
+    private static func isPermissionDenied(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return error.domain == FirestoreErrorDomain && error.code == FirestoreErrorCode.permissionDenied.rawValue
+    }
+
+    private static func translate(_ error: any Error) -> any Error {
+        let error = error as NSError
+        switch (error.domain, error.code) {
+        case (FirestoreErrorDomain, FirestoreErrorCode.unavailable.rawValue),
+             (FirestoreErrorDomain, FirestoreErrorCode.deadlineExceeded.rawValue),
+             (AuthErrorDomain, AuthErrorCode.networkError.rawValue):
+            return DeliveryError.offline
+        default:
+            return error
+        }
+    }
+}
+
+/// 時間内に終わらなければ `DeliveryError.offline` にする。
+/// Firestore の処理は取り消せないので、終わるのを待たずに戻る
+@MainActor
+func withTimeout<T: Sendable>(_ limit: Duration, _ operation: @escaping @MainActor () async throws -> T) async throws -> T {
+    let (stream, continuation) = AsyncThrowingStream.makeStream(of: T.self)
+    let work = Task {
+        do {
+            continuation.yield(try await operation())
+            continuation.finish()
+        } catch {
+            continuation.finish(throwing: error)
+        }
+    }
+    let timer = Task {
+        try await Task.sleep(for: limit)
+        continuation.finish(throwing: DeliveryError.offline)
+        work.cancel()
+    }
+    defer { timer.cancel() }
+    for try await value in stream { return value }
+    throw DeliveryError.offline
+}

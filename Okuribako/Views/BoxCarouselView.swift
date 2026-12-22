@@ -33,6 +33,10 @@ struct BoxCarouselView: View {
                 }
             }
         }
+        // 作った箱・届いた箱を、すぐ目の前に出す
+        .onChange(of: boxes.map(\.id)) { old, new in
+            if new.count > old.count, let added = new.last { withAnimation { currentID = added } }
+        }
         .fullScreenCover(item: $openingBox) { OpenBoxView(box: $0) }
         .sheet(item: $sendingBox) { SendBoxView(box: $0) }
         .confirmationDialog(
@@ -45,7 +49,7 @@ struct BoxCarouselView: View {
         } message: { box in
             Text(box.shareCode != nil && box.origin == .created ? "相手がまだ受け取っていない場合、受け取れなくなります。" : "元に戻せません。")
         }
-        .alert("削除できませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
+        .alert("箱の削除", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
         }
     }

@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+@testable import Okuribako
+
+/// サーバーの代わり。渡された箱を覚えて返すだけ
+@MainActor
+final class FakeDelivery: BoxDelivery {
+    var stored: [String: (box: Box, content: BoxContent)] = [:]
+    var failure: DeliveryError?
+    private(set) var fetchCount = 0
+
+    func send(_ box: Box, content: BoxContent) async throws -> String {
+        if let failure { throw failure }
+        let code = "K7QM3XP" + ["A", "B", "C"][stored.count]
+        stored[code] = (box, content)
+        return code
+    }
+
+    func receive(code: String) async throws -> Box {
+        if let failure { throw failure }
+        guard let box = stored[code]?.box else { throw DeliveryError.notFound }
+        return Box(
+            title: box.title, message: "", openDate: box.openDate, color: box.color,
+            origin: .received, createdAt: box.createdAt, shareCode: code, isContentFetched: false
+        )
+    }
+
+    func fetchContent(for box: Box) async throws -> BoxContent {
+        fetchCount += 1
+        if let failure { throw failure }
+        guard let code = box.shareCode, let content = stored[code]?.content else { throw DeliveryError.notFound }
+        return content
+    }
+
+    func delete(code: String) async throws {
+        if let failure { throw failure }
+        stored[code] = nil
+    }
+}
+
+@MainActor
+struct DeliveryTests {
+    let fixture = StoreFixture()
+    let delivery = FakeDelivery()
+    let photo = ProcessedPhoto(full: Data("full".utf8), thumb: Data("thumb".utf8))
+
+    private func storeWithSentBox() async throws -> (BoxStore, code: String) {
+        let store = fixture.makeStore(delivery: delivery)
+        try store.add(makeBox(title: "送る箱", message: "ひみつ"), photo: photo)
+        return (store, try await store.send(store.boxes[0]))
+    }
+
+    @Test func sendsContentAndRemembersTheCode() async throws {
+        let (store, code) = try await storeWithSentBox()
+        #expect(delivery.stored[code]?.content == BoxContent(message: "ひみつ", photoJPEG: Data("full".utf8)))
+        #expect(fixture.makeStore().boxes[0].shareCode == code)
+        // 2 回目は送り直さず、同じコードを使う
+        #expect(try await store.send(store.boxes[0]) == code)
+        #expect(delivery.stored.count == 1)
+    }
+
+    @Test func receivedBoxHasNoContentUntilOpened() async throws {
+        let (store, code) = try await storeWithSentBox()
+        let result = try await store.receive(code: code)
+        let received = try #require(store.boxes.first { $0.origin == .received })
+        #expect(result == .added(received.id))
+        #expect(received.title == "送る箱")
+        #expect(received.message.isEmpty)
+        #expect(!received.isContentFetched)
+        #expect(store.photoURL(for: received, thumbnail: false) == nil)
+        #expect(delivery.fetchCount == 0)
+
+        #expect(try await store.receive(code: code) == .duplicate(received.id))
+        #expect(store.boxes.count == 2)
+    }
+
+    @Test func openingFetchesContentOnce() async throws {
+        let (store, code) = try await storeWithSentBox()
+        _ = try await store.receive(code: code)
+        let prepared = try await store.prepareForOpening(store.boxes[1])
+        #expect(prepared.message == "ひみつ")
+        #expect(prepared.isContentFetched)
+        let url = try #require(store.photoURL(for: prepared, thumbnail: false))
+        #expect(try Data(contentsOf: url) == Data("full".utf8))
+        #expect(fixture.makeStore().boxes[1] == prepared)
+
+        // 以後は通信できなくても読める
+        delivery.failure = .offline
+        #expect(try await store.prepareForOpening(store.boxes[1]) == prepared)
+        #expect(delivery.fetchCount == 1)
+    }
+
+    @Test func openingOfflineLeavesTheBoxClosed() async throws {
+        let (store, code) = try await storeWithSentBox()
+        _ = try await store.receive(code: code)
+        delivery.failure = .offline
+        await #expect(throws: DeliveryError.offline) { try await store.prepareForOpening(store.boxes[1]) }
+        #expect(!store.boxes[1].isContentFetched)
+        #expect(store.boxes[1].openedAt == nil)
+    }
+
+    @Test func unknownCodeAddsNothing() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        await #expect(throws: DeliveryError.notFound) { try await store.receive(code: "ZZZZZZZZ") }
+        #expect(store.boxes.isEmpty)
+    }
+
+    @Test func withoutFirebaseCodesAreUnavailable() async throws {
+        let store = fixture.makeStore()
+        #expect(!store.canDeliverByCode)
+        try store.add(makeBox(), photo: nil)
+        await #expect(throws: DeliveryError.unavailable) { try await store.send(store.boxes[0]) }
+    }
+
+    @Test func deletingASentBoxAlsoDeletesItFromTheServer() async throws {
+        let (store, _) = try await storeWithSentBox()
+        try await store.delete(store.boxes[0])
+        #expect(delivery.stored.isEmpty)
+        #expect(store.boxes.isEmpty)
+    }
+
+    @Test func failedServerDeletionKeepsTheBoxSoItCanBeRetried() async throws {
+        let (store, _) = try await storeWithSentBox()
+        delivery.failure = .offline
+        await #expect(throws: DeliveryError.offline) { try await store.delete(store.boxes[0]) }
+        #expect(store.boxes.count == 1)
+    }
+
+    /// 匿名 ID を失うとサーバー側は二度と消せない。端末に残り続けないようにする
+    @Test func boxOwnedByALostAccountIsStillRemovedLocally() async throws {
+        let (store, _) = try await storeWithSentBox()
+        delivery.failure = .notOwner
+        await #expect(throws: DeliveryError.notOwner) { try await store.delete(store.boxes[0]) }
+        #expect(store.boxes.isEmpty)
+    }
+
+    @Test func deletingAReceivedBoxLeavesTheSendersCopy() async throws {
+        let (store, code) = try await storeWithSentBox()
+        _ = try await store.receive(code: code)
+        try await store.delete(store.boxes[1])
+        #expect(delivery.stored.count == 1)
+    }
+
+    @Test func longestMessageAndLargestPhotoFitInOneDocument() {
+        let content = BoxContent(message: String(repeating: "あ", count: 2000), photoJPEG: Data(count: 500_000))
+        #expect(content.payloadSize > 666_668 + 6000)
+        #expect(content.payloadSize < 1_000_000)
+    }
+}

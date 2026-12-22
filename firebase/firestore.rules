@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(data) {
+      return request.auth != null && data.ownerUid == request.auth.uid;
+    }
+
+    // 箱の外側。コードを知っている人だけが見られる（一覧は不可、送った後の変更も不可）
+    match /boxes/{code} {
+      allow get: if request.auth != null;
+      allow create: if isOwner(request.resource.data)
+        && request.resource.data.openAt is timestamp;
+      allow delete: if isOwner(resource.data);
+
+      // 箱の中身。開ける日を過ぎるまで、送り主以外には渡さない
+      match /content/main {
+        function box() {
+          return get(/databases/$(database)/documents/boxes/$(code)).data;
+        }
+
+        allow get: if request.auth != null
+          && (isOwner(box()) || request.time >= box().openAt);
+        // 箱と中身は同時に書くので、書き込み後の状態で持ち主を確かめる
+        allow create: if isOwner(request.resource.data)
+          && isOwner(getAfter(/databases/$(database)/documents/boxes/$(code)).data);
+        allow delete: if isOwner(resource.data);
+      }
+    }
+  }
+}

@@ -73,9 +73,23 @@ final class BoxStore {
         try commit(boxes + [box])
     }
 
+    /// 送った箱は、先にサーバーから消す。通信できなければ、やり直せるように端末側も残す
     func delete(_ box: Box) async throws {
+        var isLeftOnServer = false
+        if box.origin == .created, let code = box.shareCode {
+            guard let delivery else { throw DeliveryError.unavailable }
+            do {
+                try await delivery.delete(code: code)
+            } catch DeliveryError.notFound {
+                // もう消えている
+            } catch DeliveryError.notOwner {
+                // 匿名 ID を失うと二度と消せないので、端末からは消して伝える
+                isLeftOnServer = true
+            }
+        }
         try commit(boxes.filter { $0.id != box.id })
         try persistence.deletePhotos(of: box)
+        if isLeftOnServer { throw DeliveryError.notOwner }
     }
 
     func markOpened(_ box: Box) throws {
@@ -112,16 +126,40 @@ final class BoxStore {
 
     var canDeliverByCode: Bool { delivery != nil }
 
+    /// 送ってコードを返す。送信済みなら同じコードを返す
     func send(_ box: Box) async throws -> String {
-        throw DeliveryError.unavailable
+        if let code = boxes.first(where: { $0.id == box.id })?.shareCode { return code }
+        guard let delivery else { throw DeliveryError.unavailable }
+        let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
+        let code = try await delivery.send(box, content: BoxContent(message: box.message, photoJPEG: photo))
+        try update(box.id) { $0.shareCode = code }
+        return code
     }
 
+    /// 箱の外側だけを受け取る。中身は開けるときに取りに行く
     func receive(code: String) async throws -> ImportResult {
-        throw DeliveryError.unavailable
+        guard let delivery else { throw DeliveryError.unavailable }
+        if let existing = received(where: { $0.shareCode == code }) { return .duplicate(existing.id) }
+        let box = try await delivery.receive(code: code)
+        if let existing = received(where: { $0.shareCode == code }) { return .duplicate(existing.id) }
+        try add(box, photo: nil)
+        return .added(box.id)
     }
 
+    /// 中身が未取得なら、取得して保存する
     func prepareForOpening(_ box: Box) async throws -> Box {
-        box
+        guard var prepared = boxes.first(where: { $0.id == box.id }), !prepared.isContentFetched else { return box }
+        guard let delivery else { throw DeliveryError.unavailable }
+        let content = try await delivery.fetchContent(for: prepared)
+        prepared.message = content.message
+        if let jpeg = content.photoJPEG {
+            let names = try persistence.writePhoto(try await processPhoto(jpeg), id: box.id)
+            prepared.photoFileName = names.photo
+            prepared.thumbFileName = names.thumb
+        }
+        prepared.isContentFetched = true
+        try update(box.id) { $0 = prepared }
+        return prepared
     }
 
     // MARK: -
