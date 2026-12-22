@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 enum BoxColor: String, Codable, CaseIterable, Sendable {
-    case red, blue, green, gold, purple
+    case red, pink, orange, gold, green, aqua, blue, purple, silver, black
 }
 
 enum BoxOrigin: String, Codable, Sendable {
@@ -69,16 +69,26 @@ extension BoxColor {
     var name: String {
         switch self {
         case .red: "赤"
-        case .blue: "青"
-        case .green: "緑"
+        case .pink: "ピンク"
+        case .orange: "オレンジ"
         case .gold: "金"
+        case .green: "緑"
+        case .aqua: "水色"
+        case .blue: "青"
         case .purple: "紫"
+        case .silver: "シルバー"
+        case .black: "黒"
         }
     }
 
     private var palette: (light: UInt32, mid: UInt32, deep: UInt32, base: UInt32) {
         switch self {
         case .red: (0xFF9A8B, 0xFF4D6D, 0xB5172F, 0xE0344C)
+        case .pink: (0xFFC4DD, 0xFF78AE, 0xB92C6E, 0xEB5A95)
+        case .orange: (0xFFD2A6, 0xFF9147, 0xB54A10, 0xEE7324)
+        case .aqua: (0xB8F2F5, 0x3CC8DA, 0x0D6A80, 0x1E9DB4)
+        case .silver: (0xC3CCD9, 0xA0ABBC, 0x4C586A, 0x7F8B9E)
+        case .black: (0x74748A, 0x3A3A48, 0x121218, 0x2A2A34)
         case .blue: (0x9FD3FF, 0x4F7DFF, 0x1D3FB0, 0x3567E8)
         case .green: (0xA8F0C6, 0x2FCF85, 0x0F7A4C, 0x1FAE6B)
         case .gold: (0xFFF1B0, 0xF5BD3A, 0xB07A12, 0xE2A92A)

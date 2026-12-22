@@ -192,7 +192,7 @@ struct CreateBoxView: View {
     }
 
     private var colorPicker: some View {
-        HStack(spacing: 16) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
             ForEach(BoxColor.allCases, id: \.self) { option in
                 Button {
                     draft.color = option
@@ -208,7 +208,7 @@ struct CreateBoxView: View {
                 .accessibilityAddTraits(option == draft.color ? .isSelected : [])
             }
         }
-        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
     }
 
     private func loadPhoto() async {

@@ -112,6 +112,45 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["つくった"].waitForExistence(timeout: 5))
     }
 
+    /// 10 色から選べて、選んだ色の箱が開く
+    func testPicksANewColor() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Color\n") // キーボードを閉じないと、なぞってもスクロールしない
+        revealColors()
+        for name in ["赤", "ピンク", "オレンジ", "金", "緑", "水色", "青", "紫", "シルバー", "黒"] {
+            XCTAssertTrue(app.buttons[name].isHittable, name)
+            app.buttons[name].tap()
+            XCTAssertTrue(app.buttons[name].isSelected, name)
+        }
+        shoot("color-0-picker")
+        app.swipeDown()
+        for name in ["黒", "シルバー", "ピンク", "オレンジ", "水色"] {
+            revealColors()
+            app.buttons[name].tap()
+            app.swipeDown()
+            sleep(1)
+            shoot("color-\(name)")
+        }
+        revealColors()
+        app.buttons["黒"].tap()
+        app.buttons["保存"].tap()
+        let card = app.descendants(matching: .any)["box-Color"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("color-card")
+        card.tap()
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("color-box")
+    }
+
+    private func revealColors() {
+        for _ in 0..<4 where !(app.buttons["黒"].exists && app.buttons["黒"].isHittable) { app.swipeUp() }
+    }
+
     /// 消した箱のウィジェットを押しても、エラーを出さずに一覧を開く
     func testUnknownBoxLinkIsHarmless() {
         XCUIDevice.shared.system.open(URL(string: "okuribako://box/5C7B0C0E-7C7B-4B1C-9F6E-0D8C3C1B2A11")!)
