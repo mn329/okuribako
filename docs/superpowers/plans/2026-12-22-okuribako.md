@@ -26,7 +26,7 @@
 
 | 項目 | 決定 | 理由 |
 |---|---|---|
-| 作る順番 | Firebase（Task 6）を RealityKit（Task 7）より先に作る | 削る順番（設計書 5.10：先に 3D、Firebase は最後まで残す）に合わせる |
+| 作る順番 | RealityKit と Firebase は並列。統合は RealityKit → Firebase の順 | ユーザー指定。時間切れのときの削る順番（設計書 5.10：先に 3D を 2.5D へ、Firebase は最後まで残す）は変えない |
 | 送る・削除 | `contextMenu` をやめ、カード下のガラスの「…」メニューに置く | 開ける日前の長押し（揺れ）と衝突する |
 | つくった箱 | 開ける日までは作った本人も開封画面を開けない | 一覧の挙動を 1 つにする |
 | 重複判定 | 受け取った箱は必ず新しい `id` にし、`sourceID`（ファイル内の id）または `shareCode` で、受け取った箱どうしを比べる | 自分の箱を同じ端末で受け取り直せるようにする（完了条件 4） |
@@ -42,6 +42,32 @@
 3. **コードの入力ゆれ**（小文字、ハイフンなし、前後の空白）：同じ箱を受け取れる。存在しないコードは理由を伝える → Task 6
 4. **壊れたファイル、同じファイルの 2 度開き**：落ちず、一覧も壊れず、重複しない → Task 2
 5. **別アプリの `GoogleService-Info.plist`**：Bundle ID が違えば Firebase を無効にして起動する（`~/Downloads` に実例あり）→ Task 6
+
+## 並列の進め方
+
+```
+段階1（直列）  Task 1 土台 → Task 2 モデル・保存・共通の型
+段階2（並列）  レーンA 画面      Task 3 → Task 4
+               レーンB 開封      Task 5 → Task 7（RealityKit）
+               レーンC Firebase  Task 6
+               メイン            Task 8 の README と記事の初稿
+段階3（直列）  Task 9 統合（A → B → C の順に merge）→ Task 8 の仕上げと公開
+```
+
+| レーン | 触ってよいファイル |
+|---|---|
+| A | `Services/ImageProcessor.swift`, `Views/`（`OpenBoxView` 以外）, `App/`, `ImageProcessorTests` |
+| B | `Animation/`, `Views/OpenBoxView.swift`, `OpeningSequenceTests` |
+| C | `Services/`（`ImageProcessor` 以外）, `Store/BoxStore.swift`, `firebase/`, `DeliveryTests` |
+| メイン | `README.md`, `docs/`, `project.yml`, `Models/`, `Store/BoxPersistence.swift` |
+
+- レーンごとにサブエージェント 1 つ、git worktree とブランチ（`lane/ui`, `lane/opening`, `lane/firebase`）1 つ。Task 2 のコミットから分ける
+- 担当外のファイルや Task 2 で決めた型を変えたくなったら、自分では変えずメインに報告する
+- `.xcodeproj` は各 worktree で `xcodegen generate` するが、レーンではコミットしない。統合時にメインが 1 回だけ作る
+- 詰まった点は `docs/notes.md` に直接書かず、完了報告に含める
+- シミュレータはレーンごとに用意する（`xcrun simctl create "Okuribako A" "iPhone 17"` など B・C も同様）。`TEST` の端末名を置き換え、`-derivedDataPath build` は worktree ごとに分かれる
+- パッケージの取得は Task 1 で済ませ、全レーンが `-clonedSourcePackagesDirPath` で同じ取得先を使う（ディスク節約）。空きが 5GB を切ったら、並列をやめて終わったレーンの `build/` から消す
+- 各レーンは `TEST` 成功で完了。メインが差分を確認してから統合する
 
 ## ファイル構成
 
@@ -73,16 +99,16 @@ firebase/             firestore.rules, firebase.json, tests/
 - [ ] **Step 2:** `project.yml` を作る
   - `SWIFT_VERSION: 6.0`、deployment target `26.0`、iPhone のみ、縦向きのみ、`CODE_SIGN_STYLE: Automatic`、`OTHER_LDFLAGS: $(inherited) -ObjC`
   - パッケージ `https://github.com/firebase/firebase-ios-sdk` を `exactVersion: 12.6.0` で固定（Xcode 26.0.1 で解決・ビルドできなければ 12.4.0）
-  - Info.plist：表示名「おくりばこ」、URL scheme、exported UTType（`public.json` に準拠、拡張子 `okuribako`）、Document Types、`LSSupportsOpeningDocumentsInPlace: false`
+  - Info.plist：表示名「おくりばこ」、`NSAllowsLocalNetworking`（エミュレータ用）、URL scheme、exported UTType（`public.json` に準拠、拡張子 `okuribako`）、Document Types、`LSSupportsOpeningDocumentsInPlace: false`
   - post-build script：`${SRCROOT}/GoogleService-Info.plist` があるときだけバンドルにコピーする（`ENABLE_USER_SCRIPT_SANDBOXING: NO`）
 - [ ] **Step 3:** `Shared.xcconfig` に `#include? "Local.xcconfig"` を書き、`Config/Local.xcconfig` と `node_modules/` を `.gitignore` に加える。`Local.xcconfig` には `DEVELOPMENT_TEAM = <ID>` を書く（ID は `defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier` の個人チームの `teamID`）
 - [ ] **Step 4:** `RootView` は `TabView` に `Tab("とどいた", systemImage: "tray.and.arrow.down.fill")` と `Tab("つくった", systemImage: "paperplane.fill")` を置く。`.preferredColorScheme(.dark)`
 - [ ] **Step 5:** `xcodegen generate` → plist が無い状態で `TEST` → 成功。シミュレータで起動し、タブ 2 つをスクリーンショットで確認
 - [ ] **Step 6:** Commit `chore: scaffold Xcode project`
 
-### Task 2: モデル・保存・ファイル形式
+### Task 2: モデル・保存・ファイル形式・共通の型
 
-**Files:** Create `Models/Box.swift`, `Models/OkuribakoFile.swift`, `Store/BoxPersistence.swift`, `Store/BoxStore.swift`; Test `BoxTests.swift`, `OkuribakoFileTests.swift`, `BoxStoreTests.swift`
+**Files:** Create `Models/Box.swift`, `Models/OkuribakoFile.swift`, `Store/BoxPersistence.swift`, `Store/BoxStore.swift`、並列用の仮実装（下記）; Test `BoxTests.swift`, `OkuribakoFileTests.swift`, `BoxStoreTests.swift`
 
 **Interfaces — Produces:**
 ```swift
@@ -106,7 +132,9 @@ struct BoxPersistence: Sendable {
 }
 struct ProcessedPhoto: Sendable { var full: Data; var thumb: Data }
 @MainActor @Observable final class BoxStore {
-  init(persistence: BoxPersistence, defaults: UserDefaults, now: @escaping () -> Date)
+  init(persistence: BoxPersistence, defaults: UserDefaults, now: @escaping () -> Date,
+       processPhoto: @escaping @Sendable (Data) async throws -> ProcessedPhoto = ImageProcessor.process,
+       delivery: (any BoxDelivery)? = nil)
   private(set) var boxes: [Box]
   func seedIfNeeded()
   func add(_ box: Box, photo: ProcessedPhoto?) throws
@@ -114,8 +142,21 @@ struct ProcessedPhoto: Sendable { var full: Data; var thumb: Data }
   func markOpened(_ box: Box) throws
   enum ImportResult: Equatable { case added(UUID), duplicate(UUID) }
   func importFile(_ data: Data) async throws -> ImportResult
+  func exportFile(_ box: Box) throws -> Data
+  func photoURL(for box: Box, thumbnail: Bool) -> URL?
+  var canDeliverByCode: Bool { get }                            // delivery != nil
+  func send(_ box: Box) async throws -> String                  // 送信済みなら同じコードを返す
+  func receive(code: String) async throws -> ImportResult
+  func prepareForOpening(_ box: Box) async throws -> Box        // 未取得なら中身を取得して保存
 }
 ```
+
+**並列用の仮実装**（各レーンが中身を置き換える。宣言は各 Task の Interfaces のとおり）
+- `ImageProcessor.process`（→A）は `.unreadable` を投げる
+- `BoxDelivery` / `DeliveryError` / `ShareCode` / `FirebaseBootstrap`（→C）。`normalize` は大文字化とハイフン除去のみ、`start()` は `nil`
+- `BoxStore.send` / `receive`（→C）は `DeliveryError.unavailable` を投げる。`prepareForOpening`（→C）は取得済みの箱をそのまま返す
+- `BoxColor.base` / `meshColors` は値まで決める（モックの hex）。A と B の両方が使うため `Models/Box.swift` に置く
+- `OpenBoxView(box: Box)`（→B）は閉じるボタンだけの画面
 
 - [ ] **Step 1: 失敗するテストを書く**（時計は注入、保存先はテストごとの一時フォルダ）
 ```swift
@@ -140,11 +181,11 @@ struct ProcessedPhoto: Sendable { var full: Data; var thumb: Data }
 - [ ] **Step 2:** `TEST` → 失敗（型が無い）を確認
 - [ ] **Step 3:** 上の宣言どおりに実装する。JSON は ISO8601、書き込みは `.atomic`。シードの文面と色は設計書 5.2 のとおり
 - [ ] **Step 4:** `TEST` → 成功
-- [ ] **Step 5:** Commit `feat: add box model, persistence and file format`
+- [ ] **Step 5:** Commit `feat: add box model, persistence and shared interfaces`。ここから 3 レーンに分ける
 
-### Task 3: 画像最適化
+### Task 3: 画像最適化（レーンA）
 
-**Files:** Create `Services/ImageProcessor.swift`; Test `ImageProcessorTests.swift`; Modify `Store/BoxStore.swift`（受け取った写真のサムネイル生成）
+**Files:** Create `Services/ImageProcessor.swift`; Test `ImageProcessorTests.swift`
 
 **Interfaces — Produces:** `enum ImageProcessor { static let maxFullBytes = 500_000; @concurrent static func process(_ data: Data) async throws -> ProcessedPhoto }`（読めないデータは `ImageProcessorError.unreadable`）
 
@@ -162,28 +203,30 @@ await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor
 - [ ] **Step 4:** `TEST` → 成功
 - [ ] **Step 5:** Commit `feat: add photo optimization`
 
-### Task 4: 一覧と箱を作る画面
+### Task 4: 一覧・作成・送受信の画面（レーンA）
 
-**Files:** Create `Views/BoxCarouselView.swift`, `Views/BoxCardView.swift`, `Views/CreateBoxView.swift`; Modify `App/RootView.swift`, `App/OkuribakoApp.swift`
+**Files:** Create `Views/BoxCarouselView.swift`, `Views/BoxCardView.swift`, `Views/CreateBoxView.swift`, `Views/SendBoxView.swift`, `Views/ReceiveView.swift`; Modify `App/RootView.swift`, `App/OkuribakoApp.swift`
 
 **Interfaces:**
-- Consumes: `BoxStore`, `ImageProcessor.process`
-- Produces: `BoxCarouselView(origin: BoxOrigin)`, `BoxCardView(title: String, color: BoxColor, openDate: Date, label: String)`, `BoxColor.meshColors: [Color]`, `BoxColor.base: Color`
+- Consumes: `BoxStore`, `ImageProcessor.process`, `ShareCode`, `OpenBoxView(box:)`, `BoxColor.meshColors`
+- Produces: `BoxCarouselView(origin: BoxOrigin)`, `BoxCardView(title: String, color: BoxColor, openDate: Date, label: String)`
 
 - [ ] **Step 1:** `BoxCardView`：角丸 34、`MeshGradient`（色はモックの `.m-red`〜`.m-purple` の hex）、リボン帯、`gift.fill`、New York のタイトル、大きな残り日数。「視差効果を減らす」では動かさない
 - [ ] **Step 2:** `BoxCarouselView`：背景 #0d0d10、見出し「おくりばこ」、サブ「とどいた箱 n つ・左右にスワイプ」（つくったタブは「つくった箱 n つ・左右にスワイプ」）、`.viewAligned` の横スクロール、`.scrollTransition` で縮小・薄く、ページの点
   - 開ける日前：タップか長押しで揺れ、`.warning` の触覚、日数が「M月d日に開けられます」に変わり 3 秒で戻る
   - 開ける日以降：「タップして開ける」。タップで開封画面（`fullScreenCover`）へ
-  - カード下にガラスの「…」メニュー（削除は確認あり。送るは Task 5・6 で追加）。空なら `ContentUnavailableView`「まだ箱がありません」
+  - カード下にガラスの「…」メニュー（送る＝つくった箱のみ、削除＝確認あり）。空なら `ContentUnavailableView`「まだ箱がありません」
 - [ ] **Step 3:** `CreateBoxView`：設計書 5.1 のフォームとライブプレビュー。タイトルは空白だけでは保存不可で 40 字まで、本文は 2,000 字まで、日付は今日以降を `startOfDay` にする。写真の読み込み中は ✓ を無効、失敗したらアラート。保存後は「つくった」タブへ移る
-- [ ] **Step 4:** `TEST` → 成功。シミュレータで次を確認する：シード 2 箱が見える／3 日後の箱が揺れて日付が出る／写真付きの箱を作ると「つくった」に出る／再起動しても残る。スクリーンショットをモック案2と見比べる
-- [ ] **Step 5:** Commit `feat: add box carousel and create screen`
+- [ ] **Step 4:** ファイルの受け渡し：`SendBoxView` に `ShareLink`（`FileRepresentation`）と注意書き「ファイルには中身が含まれます。開ける日より前に見られる可能性があります」。`ReceiveView` に「ファイルから」（`fileImporter`）。`onOpenURL` でもファイルを受ける（security-scoped access）。結果は「箱がとどきました」「この箱はもう受け取っています」「このファイルは開けませんでした」
+- [ ] **Step 5:** コードの受け渡し：`SendBoxView` は「コードで送る」を主、ファイルを補助にし、送る前に「メッセージと写真がサーバー（Firebase）に保存されます」と示す。文面は設計書 5.4 の例と `okuribako://receive/{code}`。`ReceiveView` にコード入力、`onOpenURL` に URL。`DeliveryError` ごとに日本語の理由を出す。`canDeliverByCode == false` ならコードの項目を出さない
+- [ ] **Step 6:** `TEST` → 成功。シミュレータで次を確認する：シード 2 箱が見える／3 日後の箱が揺れて日付が出る／写真付きの箱を作ると「つくった」に出る／再起動しても残る／書き出したファイルを `xcrun simctl openurl <端末> file://…` で受け取れ、2 度目は重複になる。スクリーンショットをモック案2と見比べる
+- [ ] **Step 7:** Commit `feat: add carousel, create, send and receive screens`
 
-### Task 5: 開封の流れとファイルの受け渡し
+### Task 5: 開封の流れ（レーンB）
 
-**Files:** Create `Animation/OpeningSequence.swift`, `Animation/LetterView.swift`, `Animation/GiftBox2DScene.swift`, `Views/OpenBoxView.swift`, `Views/ReceiveView.swift`, `Views/SendBoxView.swift`; Test `OpeningSequenceTests.swift`; Modify `Views/BoxCarouselView.swift`, `App/OkuribakoApp.swift`
+**Files:** Create `Animation/OpeningSequence.swift`, `Animation/LetterView.swift`, `Animation/GiftBox2DScene.swift`; Test `OpeningSequenceTests.swift`; Modify `Views/OpenBoxView.swift`
 
-**Interfaces — Produces:**
+**Interfaces:** Consumes: `BoxStore.prepareForOpening`, `markOpened`, `photoURL`, `BoxColor.base`。Produces:
 ```swift
 enum OpeningPhase: Int, Comparable, Sendable { case idle, charging, untie, slip, lift, hinge, rise, read }
 @MainActor @Observable final class OpeningSequence {
@@ -205,14 +248,13 @@ struct LetterView: View { init(box: Box, photoURL: URL?, revealed: Bool) }
 ```
 - [ ] **Step 2:** `TEST` → 失敗を確認 → `OpeningSequence` を実装 → 成功
 - [ ] **Step 3:** `GiftBox2DScene` は簡素な版（箱、ふた、リボンを `rotation3DEffect` で動かす）。3D が間に合わないときの土台になる
-- [ ] **Step 4:** `OpenBoxView` と `LetterView`：床の光の輪、25/50/75% の `.impact(.light)`、ほどけで `.impact(.medium)`、ふたで `.success`。手紙は 1.8 秒で飛び出し、位置・大きさ・傾きを試作の flyY / flyS / flyR と同じカーブで別々に動かす（オーバーシュートなし）。背景は #f4efe6、紙は #fffdf8、本文は 1 行ずつ現れる。長い本文はスクロールできる。`.read` で `markOpened`。「視差効果を減らす」ではクロスフェード。2 回目以降は `.lift` から始める
-- [ ] **Step 5:** ファイルの受け渡し：`SendBoxView` に `ShareLink`（`FileRepresentation`）と注意書き「ファイルには中身が含まれます。開ける日より前に見られる可能性があります」。`ReceiveView` に「ファイルから」（`fileImporter`）。`onOpenURL` でもファイルを受ける（security-scoped access）。結果は「箱がとどきました」「この箱はもう受け取っています」「このファイルは開けませんでした」
-- [ ] **Step 6:** `TEST` → 成功。シミュレータで、サンプルの箱の開封、途中で離すと戻ること、書き出したファイルを `xcrun simctl openurl booted file://…` で受け取れること、2 度目が重複になることを確認
-- [ ] **Step 7:** Commit `feat: add opening flow and file delivery`
+- [ ] **Step 4:** `OpenBoxView` と `LetterView`：床の光の輪、25/50/75% の `.impact(.light)`、ほどけで `.impact(.medium)`、ふたで `.success`。手紙は 1.8 秒で飛び出し、位置・大きさ・傾きを試作の flyY / flyS / flyR と同じカーブで別々に動かす（オーバーシュートなし）。背景は #f4efe6、紙は #fffdf8、本文は 1 行ずつ現れる。長い本文はスクロールできる。`.read` で `markOpened`。「視差効果を減らす」ではクロスフェード。2 回目以降は `.lift` から始める。表示時に `prepareForOpening` を呼び、終わるまで長押しを受け付けず、失敗したら理由と「もう一度」を出す
+- [ ] **Step 5:** `TEST` → 成功。シミュレータで、サンプルの箱の開封と、途中で離すと戻ることを確認（一覧はレーンA の担当なので、`OpenBoxView` の `#Preview` か、コミットしない一時的な起動画面で見る）
+- [ ] **Step 6:** Commit `feat: add opening flow`
 
-### Task 6: Firebase で届ける
+### Task 6: Firebase で届ける（レーンC）
 
-**Files:** Create `firebase/firestore.rules`, `firebase/firebase.json`, `firebase/tests/rules.test.mjs`, `firebase/tests/package.json`, `Services/ShareCode.swift`, `Services/BoxDelivery.swift`, `Services/FirestoreDelivery.swift`, `Services/FirebaseBootstrap.swift`; Test `DeliveryTests.swift`; Modify `Store/BoxStore.swift`, `Views/SendBoxView.swift`, `Views/ReceiveView.swift`, `Views/OpenBoxView.swift`, `App/OkuribakoApp.swift`
+**Files:** Create `firebase/firestore.rules`, `firebase/firebase.json`, `firebase/tests/rules.test.mjs`, `firebase/tests/package.json`, `Services/FirestoreDelivery.swift`; Test `DeliveryTests.swift`; Modify `Services/ShareCode.swift`, `Services/BoxDelivery.swift`, `Services/FirebaseBootstrap.swift`, `Store/BoxStore.swift`
 
 **Interfaces — Produces:**
 ```swift
@@ -230,10 +272,6 @@ protocol BoxDelivery: Sendable {                              // 設計書 5.4 �
 }
 enum DeliveryError: Error, Equatable { case unavailable, notFound, notYetOpen, offline, tooLarge, notOwner }
 enum FirebaseBootstrap { static func isUsable(plist: [String: Any]?, bundleID: String) -> Bool; @MainActor static func start() -> (any BoxDelivery)? }
-// BoxStore: init に delivery: (any BoxDelivery)? = nil を追加
-func send(_ box: Box) async throws -> String                  // 送信済みなら同じコードを返す
-func receive(code: String) async throws -> ImportResult
-func prepareForOpening(_ box: Box) async throws -> Box        // 未取得なら中身を取得して保存
 ```
 
 - [ ] **Step 1: ルールのテストを書く**（`@firebase/rules-unit-testing`、project は `demo-okuribako`）
@@ -262,12 +300,10 @@ func prepareForOpening(_ box: Box) async throws -> Box        // 未取得なら
   - 各操作の前に匿名サインインの完了を待つ。箱と中身は 1 つの batch で書き、消すときも両方を消す。既にあるコードなら作り直す
   - 読み取りは `source: .server`（キャッシュで成功扱いにしない）。書き込みと読み取りは 15 秒で `.offline`。送信前に `NWPathMonitor` で接続を確かめ、オフラインの書き込みが後から勝手に送られるのを防ぐ
   - `payloadSize` が 1,000,000 バイト以上なら `.tooLarge`
-- [ ] **Step 6:** 画面をつなぐ。`SendBoxView` は「コードで送る」を主、ファイルを補助にし、送る前に「メッセージと写真がサーバー（Firebase）に保存されます」と示す。文面は設計書 5.4 の例と `okuribako://receive/{code}`。`ReceiveView` にコード入力、`onOpenURL` に URL。`OpenBoxView` は中身の準備ができるまで長押しを受け付けず、失敗したら理由と「もう一度」を出す。`delivery == nil` ならコードの項目を出さない
-- [ ] **Step 7:** DEBUG 限定の起動引数 `-useFirebaseEmulator` を付ける（`FirebaseOptions` をコードで作り、Auth / Firestore エミュレータに接続。Info.plist に `NSAllowsLocalNetworking`）。シミュレータ 2 台（= 別の匿名 ID）で、送る → 受け取る → 開ける日前は中身を取れない → 今日の箱は写真付きで開封できる、を確認
-- [ ] **Step 8:** Commit `feat: deliver boxes via Firebase`
-- [ ] **Step 9: 本番につなぐ（下の「Firebase の準備」が済み次第。待つ間は Task 7 へ進む）** 新しい plist の `BUNDLE_ID` が `com.mn329.okuribako` であることを確かめてリポジトリ直下に置き、`firebase deploy --only firestore:rules --project <ID>`。エミュレータなしで Step 7 と同じ確認をする。`git status` に plist が出ないこと
+- [ ] **Step 6:** `FirebaseBootstrap.start()` に DEBUG 限定の起動引数 `-useFirebaseEmulator` を付ける（`FirebaseOptions` をコードで作り、Auth / Firestore エミュレータに接続）。エミュレータに対して送る → 受け取る → 開ける日前の `fetchContent` が `.notYetOpen` になることを、引数があるときだけ動く結合テストで確認（送り手と受け手は別の匿名 ID にする）
+- [ ] **Step 7:** Commit `feat: deliver boxes via Firebase`
 
-### Task 7: RealityKit の開封
+### Task 7: RealityKit の開封（レーンB）
 
 **Files:** Create `Animation/GiftBoxScene.swift`; Modify `Views/OpenBoxView.swift`
 
@@ -279,21 +315,31 @@ func prepareForOpening(_ box: Box) async throws -> Box        // 未取得なら
 - [ ] **Step 4（見送る場合だけ）:** `GiftBox2DScene` を試作と同じ見た目（6 面の箱、粒子、光の柱）まで仕上げ、理由を `docs/notes.md` に書く
 - [ ] **Step 5:** `TEST` → 成功。Commit `feat: add 3D opening animation`
 
-### Task 8: 記事・README・公開
+### Task 8: 記事・README・公開（メイン。Step 2 と 4 の初稿は段階2、残りは Task 9 の後）
 
 **Files:** Create `docs/advent-article.md`, `docs/notes.md`, `docs/release.md`, `README.md`; Modify `docs/HANDOFF.md`
 
 - [ ] **Step 1:** `docs/notes.md`：実際に詰まった点、判断、画像の実測値（Task 3 のログ）。各タスクの途中でも書き足す
-- [ ] **Step 2:** 記事の下書き：設計書 5.9 の構成、2,000〜3,000 字、`【スクリーンショット：…】` の差し込み位置。**Task 6 の Step 8 が終わった時点で初稿を渡し**、3D と本番接続の結果で直す。Qiita への投稿はユーザーが 12/23 中に行う
+- [ ] **Step 2:** 記事の下書き：設計書 5.9 の構成、2,000〜3,000 字、`【スクリーンショット：…】` の差し込み位置。**段階2 の間に初稿を書き**、「詰まったところ」と、3D・Firebase の書き方は統合後の事実で直してから渡す。Qiita への投稿はユーザーが 12/23 中に行う
 - [ ] **Step 3:** 記事用に、一覧・作成・開封・手紙のスクリーンショットをシミュレータで撮り、`docs/screenshots/` に置く（サンプルデータのみ。個人の写真や実名は使わない）
 - [ ] **Step 4:** `README.md`（開発手順、plist の置き方、ルールのデプロイ、Xcode での Team の選び方）と `docs/release.md`（Bundle ID 案、App Store 説明文案、プライバシーポリシー案。匿名 ID を失うと送った箱を消せないことを書く）
 - [ ] **Step 5:** 記事に、作っていない機能・個人名・相手が分かる情報が無いか読み直す
 - [ ] **Step 6:** 完了条件 1〜4 を最初から通しで確認し、`TEST` とルールのテストも成功させる
 - [ ] **Step 7:** `git log -p --all | grep -nE 'AIza|DEVELOPMENT_TEAM = [A-Z0-9]{10}'` が空であることを確かめて Commit。その後 `gh repo create mn329/okuribako --public --source . --push`
 
+### Task 9: 統合（メイン）
+
+**Files:** Modify `App/OkuribakoApp.swift`、生成した `Okuribako.xcodeproj`
+
+- [ ] **Step 1:** `lane/ui` → `lane/opening` → `lane/firebase` の順に main へ merge。1 つごとに `xcodegen generate` と `TEST` → 成功
+- [ ] **Step 2:** `OkuribakoApp` で `FirebaseBootstrap.start()` の結果を `BoxStore` の `delivery` に渡す（テスト実行中は呼ばない）。`TEST` と、plist なしでの起動を確認
+- [ ] **Step 3:** `-useFirebaseEmulator` を付けたシミュレータ 2 台で、箱を作る → コードで送る → 受け取る → 開ける日前は開けない → 今日の箱は写真付きで開封できる、を通しで確認。通信を切ったときの表示も見る
+- [ ] **Step 4:** Commit し、worktree と各レーンの `build/` を片付ける
+- [ ] **Step 5: 本番につなぐ**（下の「Firebase の準備」が済み次第）：新しい plist の `BUNDLE_ID` が `com.mn329.okuribako` であることを確かめてリポジトリ直下に置き、`firebase deploy --only firestore:rules --project <ID>`。エミュレータなしで Step 3 と同じ確認をする。`git status` に plist が出ないこと
+
 ---
 
-## Firebase の準備（Task 6 の Step 9 に必要）
+## Firebase の準備（Task 9 の Step 5 に必要）
 
 `~/Downloads/GoogleService-Info.plist` は別アプリ（`com.example.other`）のもので、使えない。
 
