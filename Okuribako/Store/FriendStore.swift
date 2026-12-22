@@ -12,18 +12,27 @@ final class FriendStore {
 
     static let nameLimit = 20
 
-    private(set) var profile: Profile?
-    private(set) var friends: [Friend]
+    /// 端末に残す内容
+    private struct Saved: Codable {
+        var profile: Profile?
+        /// 登録を始めたコード。返事が途切れても、やり直しで別のコードを増やさないように残す
+        var pendingCode: String?
+        var friends: [Friend] = []
+    }
+
+    private var saved: Saved
+    var profile: Profile? { saved.profile }
+    var friends: [Friend] { saved.friends }
 
     @ObservationIgnored private let service: (any FriendService)?
-    @ObservationIgnored private let defaults: UserDefaults
+    /// 登録を失うとコードも相手も失うので、書き終わりを待てるファイルに置く
+    @ObservationIgnored private let file: URL
     @ObservationIgnored private var isCollecting = false
 
-    init(service: (any FriendService)?, defaults: UserDefaults) {
+    init(service: (any FriendService)?, directory: URL) {
         self.service = service
-        self.defaults = defaults
-        profile = Self.load("friendProfile", from: defaults)
-        friends = Self.load("friends", from: defaults) ?? []
+        file = directory.appending(path: "friends.json")
+        saved = (try? JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))) ?? Saved()
     }
 
     var isAvailable: Bool { service != nil }
@@ -31,17 +40,18 @@ final class FriendStore {
     func join(name: String) async throws {
         let service = try available(), name = try valid(name)
         while true {
-            // 返事が途切れても、やり直しで別のコードを増やさない
-            let code = defaults.string(forKey: "pendingFriendCode") ?? ShareCode.generate()
-            defaults.set(code, forKey: "pendingFriendCode")
+            let code = saved.pendingCode ?? ShareCode.generate()
+            try save { $0.pendingCode = code }
             do {
                 try await service.register(name: name, code: code)
             } catch DeliveryError.codeTaken {
-                defaults.removeObject(forKey: "pendingFriendCode")
+                try save { $0.pendingCode = nil }
                 continue
             }
-            defaults.removeObject(forKey: "pendingFriendCode")
-            setProfile(Profile(name: name, code: code))
+            try save {
+                $0.profile = Profile(name: name, code: code)
+                $0.pendingCode = nil
+            }
             return
         }
     }
@@ -50,7 +60,7 @@ final class FriendStore {
         guard let profile else { return }
         let service = try available(), name = try valid(name)
         try await service.register(name: name, code: profile.code)
-        setProfile(Profile(name: name, code: profile.code))
+        try save { $0.profile?.name = name }
         try await service.rename(to: name, for: friends)
     }
 
@@ -61,26 +71,25 @@ final class FriendStore {
         guard code != profile.code else { throw FriendError.isSelf }
         let friend = try await service.lookup(code: code)
         try await service.add(friend, code: code, myName: profile.name)
-        setFriends(friends.filter { $0.id != friend.id } + [friend])
+        try setFriends(friends.filter { $0.id != friend.id } + [friend])
         return friend
     }
 
     func remove(_ friend: Friend) async throws {
         try await available().remove(friend)
-        setFriends(friends.filter { $0.id != friend.id })
+        try setFriends(friends.filter { $0.id != friend.id })
     }
 
     /// 相手が追加してくれた分も含めて、一覧を取り直す
     func refresh() async throws {
         guard profile != nil else { return }
-        setFriends(try await available().friends())
+        try setFriends(await available().friends())
     }
 
     func leave() async throws {
         guard let profile else { return }
         try await available().leave(code: profile.code)
-        setProfile(nil)
-        setFriends([])
+        try save { $0 = Saved() }
     }
 
     // MARK: - 箱
@@ -133,17 +142,16 @@ final class FriendStore {
         return name
     }
 
-    private func setProfile(_ new: Profile?) {
-        profile = new
-        defaults.set(try? JSONEncoder().encode(new), forKey: "friendProfile")
+    private func setFriends(_ friends: [Friend]) throws {
+        try save { $0.friends = friends.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
     }
 
-    private func setFriends(_ new: [Friend]) {
-        friends = new.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        defaults.set(try? JSONEncoder().encode(friends), forKey: "friends")
-    }
-
-    private static func load<T: Decodable>(_ key: String, from defaults: UserDefaults) -> T? {
-        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    /// 保存できたときだけ画面の状態を変える
+    private func save(_ change: (inout Saved) -> Void) throws {
+        var updated = saved
+        change(&updated)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        saved = updated
     }
 }

@@ -46,8 +46,8 @@ struct RootView: View {
         .task(id: scenePhase) {
             // 通知は送れないので、開いているあいだに取りに行く
             while scenePhase == .active && !Task.isCancelled {
-                await collect()
-                try? await Task.sleep(for: .seconds(60))
+                let isDone = await collect()
+                try? await Task.sleep(for: .seconds(isDone ? 60 : 10))
             }
         }
         .overlay(alignment: .top) { noticeView }
@@ -109,11 +109,14 @@ struct RootView: View {
         }
     }
 
-    /// フレンドから届いた箱を取り込む。通信できなければ、次の機会にやり直す
-    private func collect() async {
-        guard let senders = try? await friends.collect(into: store), let first = senders.first else { return }
-        let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"
-        show("\(names)から箱がとどきました")
+    /// フレンドから届いた箱を取り込む。通信できなければ false
+    private func collect() async -> Bool {
+        guard let senders = try? await friends.collect(into: store) else { return false }
+        if let first = senders.first {
+            let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"
+            show("\(names)から箱がとどきました")
+        }
+        return true
     }
 
     private func announce(_ result: BoxStore.ImportResult) {

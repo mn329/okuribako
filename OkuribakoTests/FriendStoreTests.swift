@@ -66,7 +66,7 @@ struct FriendStoreTests {
     let mine = StoreFixture(), theirs = StoreFixture()
 
     private func store(_ fixture: StoreFixture, me: String) -> FriendStore {
-        FriendStore(service: FakeFriendService(server, me: me), defaults: fixture.defaults)
+        FriendStore(service: FakeFriendService(server, me: me), directory: fixture.directory)
     }
 
     private func pair() async throws -> (a: FriendStore, b: FriendStore) {
@@ -86,6 +86,8 @@ struct FriendStoreTests {
         let relaunched = store(mine, me: "a")
         #expect(relaunched.friends == a.friends)
         #expect(relaunched.profile == a.profile)
+        // 直後に電源が切れても失わないよう、書き終えたファイルがある
+        #expect(FileManager.default.fileExists(atPath: mine.directory.appending(path: "friends.json").path))
     }
 
     @Test func aBoxReachesTheFriendOnce() async throws {
@@ -148,7 +150,7 @@ struct FriendStoreTests {
     @Test func retryingKeepsTheSameCode() async throws {
         let service = FakeFriendService(server, me: "a")
         service.losesReply = true
-        let a = FriendStore(service: service, defaults: mine.defaults)
+        let a = FriendStore(service: service, directory: mine.directory)
         await #expect(throws: DeliveryError.offline) { try await a.join(name: "あおい") }
         #expect(a.profile == nil)
         service.losesReply = false
@@ -163,6 +165,7 @@ struct FriendStoreTests {
         #expect(b.friends.map(\.name) == ["あおちゃん"])
         try await a.leave()
         #expect(a.profile == nil && a.friends.isEmpty)
+        #expect(store(mine, me: "a").profile == nil)
         #expect(server.codes.count == 1)
     }
 

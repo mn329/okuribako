@@ -9,16 +9,16 @@ struct OkuribakoApp: App {
 
     init() {
         let delivery = FirebaseBootstrap.start()
-        let (persistence, defaults) = Self.storage()
+        let (directory, defaults) = Self.storage()
         let store = BoxStore(
-            persistence: persistence, defaults: defaults, now: { .now }, delivery: delivery, onChange: Self.updateWidget
+            persistence: BoxPersistence(directory: directory), defaults: defaults, now: { .now }, delivery: delivery, onChange: Self.updateWidget
         )
         // 最初の描画より前に入れて、「まだ箱がありません」が一瞬見えるのを防ぐ
         store.seedIfNeeded()
         // アプリを更新した直後など、まだ渡していないとき
         Self.updateWidget(store.boxes)
         _store = State(initialValue: store)
-        _friends = State(initialValue: FriendStore(service: delivery, defaults: defaults))
+        _friends = State(initialValue: FriendStore(service: delivery, directory: directory))
     }
 
     var body: some Scene {
@@ -29,14 +29,14 @@ struct OkuribakoApp: App {
         }
     }
 
-    private static func storage() -> (BoxPersistence, UserDefaults) {
+    private static func storage() -> (URL, UserDefaults) {
         #if DEBUG
         // UI テストは、毎回まっさらな保存先で始める
         if let name = ProcessInfo.processInfo.environment["OKURIBAKO_TEST_STORE"] {
-            return (BoxPersistence(directory: .temporaryDirectory.appending(path: name)), UserDefaults(suiteName: name)!)
+            return (.temporaryDirectory.appending(path: name), UserDefaults(suiteName: name)!)
         }
         #endif
-        return (BoxPersistence(directory: .applicationSupportDirectory), .standard)
+        return (.applicationSupportDirectory, .standard)
     }
 
     private static func updateWidget(_ boxes: [Box]) {
