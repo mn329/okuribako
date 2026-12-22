@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 enum OpeningPhase: Int, Comparable, Sendable {
-    /// 待機 → ためる → リボンがほどける → 滑り落ちる → ふたが浮く → 開く → 手紙が飛び出す → 読む
-    case idle, charging, untie, slip, lift, hinge, rise, read
+    /// 待機 → ためる → リボンがほどける → 滑り落ちる → ふたが浮く → 開く → 思い出が浮かぶ（あれば） → 手紙が飛び出す → 読む
+    case idle, charging, untie, slip, lift, hinge, memories, rise, read
 
     static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
 }
@@ -14,18 +14,37 @@ enum OpeningPhase: Int, Comparable, Sendable {
 final class OpeningSequence {
     static let holdDuration: TimeInterval = 1.2
 
+    /// 長押しが完了してから、手紙（または思い出）が出てくるまで
+    private static let boxOpenedAt: TimeInterval = 1.86
+    private static let letterDuration: TimeInterval = 1.8
+
     /// 長押しが完了してからの時刻
-    private static let timeline: [(start: TimeInterval, phase: OpeningPhase)] = [
-        (0, .untie), (0.45, .slip), (0.95, .lift), (1.21, .hinge), (1.86, .rise), (3.66, .read),
-    ]
+    private var timeline: [(start: TimeInterval, phase: OpeningPhase)] {
+        var timeline: [(TimeInterval, OpeningPhase)] = [(0, .untie), (0.45, .slip), (0.95, .lift), (1.21, .hinge)]
+        if memoryCount > 0 { timeline.append((Self.boxOpenedAt, .memories)) }
+        let rise = Self.boxOpenedAt + memoryDuration
+        return timeline + [(rise, .rise), (rise + Self.letterDuration, .read)]
+    }
+
+    /// 0.5 秒おきに浮かび、最後の 1 枚を見せてから手紙に移る
+    private var memoryDuration: TimeInterval { memoryCount > 0 ? 1 + 0.5 * Double(memoryCount) : 0 }
 
     private(set) var phase = OpeningPhase.idle
     private(set) var holdProgress = 0.0
     /// 長押しが完了してからの秒数
     private(set) var elapsed: TimeInterval = 0
 
+    /// 浮かぶ写真の枚数。0 なら、思い出の段階は無い
+    var memoryCount = 0
+    /// 手紙から見た時刻。思い出の分だけ遅れる
+    var letterElapsed: TimeInterval { elapsed - memoryDuration }
+    /// 思い出が浮かび始めてからの秒数
+    var memoryElapsed: TimeInterval { max(0, (skippedAt ?? elapsed) - Self.boxOpenedAt) }
+
     @ObservationIgnored private var pressedAt: TimeInterval?
     @ObservationIgnored private var openedAt: TimeInterval?
+    /// 思い出を飛ばしたときの `elapsed`
+    private var skippedAt: TimeInterval?
 
     /// 時間を進める必要があるか
     var isRunning: Bool { phase != .idle && phase != .read }
@@ -53,11 +72,20 @@ final class OpeningSequence {
         phase = .lift
     }
 
+    /// 思い出の途中で、手紙に移る。写真はその場から消えていく
+    func skipMemories(at time: TimeInterval) {
+        guard phase == .memories else { return }
+        skippedAt = elapsed
+        elapsed = Self.boxOpenedAt + memoryDuration
+        openedAt = time - elapsed
+        phase = .rise
+    }
+
     /// 動きを省いて、手紙を読む状態にする
     func finish() {
         holdProgress = 1
         phase = .read
-        elapsed = Self.timeline.last!.start
+        elapsed = timeline.last!.start
     }
 
     func tick(at time: TimeInterval) {
@@ -73,6 +101,6 @@ final class OpeningSequence {
         }
         guard let openedAt, isRunning else { return }
         elapsed = time - openedAt
-        if let next = Self.timeline.last(where: { $0.start <= elapsed + 1e-6 })?.phase, next > phase { phase = next }
+        if let next = timeline.last(where: { $0.start <= elapsed + 1e-6 })?.phase, next > phase { phase = next }
     }
 }

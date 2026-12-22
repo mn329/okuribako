@@ -49,7 +49,14 @@ final class FirestoreDelivery: BoxDelivery {
             do {
                 let snapshot = try await contentReference(code).getDocument(source: .server)
                 guard let data = snapshot.data(), let message = data["message"] as? String else { throw DeliveryError.notFound }
-                return BoxContent(message: message, photoJPEG: (data["photoBase64"] as? String).flatMap { Data(base64Encoded: $0) })
+                var content = BoxContent(message: message, photoJPEG: Self.photo(in: data))
+                for reference in memoryReferences(code).prefix(data["memoryCount"] as? Int ?? 0) {
+                    // 無ければ、読んでいる間に送り主が消した
+                    let memory = try await reference.getDocument(source: .server).data().flatMap(Self.photo)
+                    guard let memory else { throw DeliveryError.notFound }
+                    content.memories.append(memory)
+                }
+                return content
             } catch where Self.isPermissionDenied(error) {
                 // 送り主が箱を消した場合も拒否されるので、見分ける
                 let exists = try await boxReference(code).getDocument(source: .server).exists
@@ -64,9 +71,10 @@ final class FirestoreDelivery: BoxDelivery {
             let snapshot = try await boxReference(code).getDocument(source: .server)
             guard let data = snapshot.data() else { throw DeliveryError.notFound }
             guard data["ownerUid"] as? String == owner else { throw DeliveryError.notOwner }
-            let box = boxReference(code), content = contentReference(code)
+            let box = boxReference(code), content = contentReference(code), memories = memoryReferences(code)
             // 箱を消しても下の階層は残るので、両方を消す
             _ = try await transact { transaction, _ in
+                for memory in memories { transaction.deleteDocument(memory) }
                 transaction.deleteDocument(content)
                 transaction.deleteDocument(box)
                 return true
@@ -83,6 +91,7 @@ final class FirestoreDelivery: BoxDelivery {
         let boxReference = boxReference(code), contentReference = contentReference(code)
         let title = box.title, color = box.color.rawValue, openAt = Timestamp(date: box.openDate)
         let message = content.message, photo = content.photoJPEG?.base64EncodedString()
+        let memories = Array(zip(memoryReferences(code), content.memories.map { $0.base64EncodedString() }))
         return try await transact { transaction, errorPointer in
             do {
                 let existing = try transaction.getDocument(boxReference)
@@ -93,11 +102,15 @@ final class FirestoreDelivery: BoxDelivery {
             }
             transaction.setData([
                 "title": title, "color": color, "openAt": openAt, "ownerUid": owner,
-                "createdAt": FieldValue.serverTimestamp(), "schemaVersion": 1,
+                "createdAt": FieldValue.serverTimestamp(), "schemaVersion": memories.isEmpty ? 1 : 2,
             ], forDocument: boxReference)
-            var data: [String: Any] = ["message": message, "ownerUid": owner]
+            var data: [String: Any] = ["message": message, "ownerUid": owner, "memoryCount": memories.count]
             data["photoBase64"] = photo
             transaction.setData(data, forDocument: contentReference)
+            // 1 つのドキュメントには入りきらないので、1 枚ずつ分ける
+            for (reference, photo) in memories {
+                transaction.setData(["photoBase64": photo, "ownerUid": owner], forDocument: reference)
+            }
             return true
         }
     }
@@ -121,6 +134,14 @@ final class FirestoreDelivery: BoxDelivery {
 
     private func contentReference(_ code: String) -> DocumentReference {
         boxReference(code).collection("content").document("main")
+    }
+
+    private func memoryReferences(_ code: String) -> [DocumentReference] {
+        (0..<BoxContent.maxMemories).map { boxReference(code).collection("content").document("memory\($0)") }
+    }
+
+    private static func photo(in data: [String: Any]) -> Data? {
+        (data["photoBase64"] as? String).flatMap { Data(base64Encoded: $0) }
     }
 
     private func signIn() async throws -> String {

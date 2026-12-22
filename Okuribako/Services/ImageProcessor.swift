@@ -9,6 +9,20 @@ struct ProcessedPhoto: Sendable {
     var thumb: Data
 }
 
+/// 思い出の写真
+struct ProcessedMemory: Sendable, Equatable {
+    var jpeg: Data
+    var takenAt: Date?
+}
+
+extension [ProcessedMemory] {
+    /// 撮った日の古い順。日付の無い写真は、選んだ順で後ろに置く
+    var inFloatingOrder: [ProcessedMemory] {
+        let dated = filter { $0.takenAt != nil }.sorted { $0.takenAt! < $1.takenAt! }
+        return dated + filter { $0.takenAt == nil }
+    }
+}
+
 enum ImageProcessorError: Error, Equatable {
     case unreadable
 }
@@ -17,12 +31,15 @@ enum ImageProcessorError: Error, Equatable {
 enum ImageProcessor {
     /// Firestore の 1 ドキュメント 1MiB に、Base64 にしても収まる大きさ
     static let maxFullBytes = 500_000
+    /// 6 枚あっても、手紙と一度に送れる大きさ
+    static let maxMemoryBytes = 150_000
 
     private static let logger = Logger(subsystem: "com.mn329.okuribako", category: "image")
 
     @concurrent static func process(_ data: Data) async throws -> ProcessedPhoto {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw ImageProcessorError.unreadable }
-        let full = try fullImage(from: source)
+        // まず画質、足りなければ大きさを段階的に下げる
+        let full = try shrink(source, to: maxFullBytes, steps: [(1600, [0.8, 0.7, 0.6]), (1280, [0.6]), (1024, [0.6]), (800, [0.6])])
         let thumb = try jpeg(resized(source, maxPixel: 400), quality: 0.8)
         let before = describe(source)
         let after = CGImageSourceCreateWithData(full as CFData, nil).map(describe) ?? "?"
@@ -30,17 +47,33 @@ enum ImageProcessor {
         return ProcessedPhoto(full: full, thumb: thumb)
     }
 
-    /// まず画質、足りなければ大きさを段階的に下げる
-    private static func fullImage(from source: CGImageSource) throws -> Data {
+    @concurrent static func processMemory(_ data: Data) async throws -> ProcessedMemory {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw ImageProcessorError.unreadable }
+        let jpeg = try shrink(source, to: maxMemoryBytes, steps: [(1000, [0.75, 0.6]), (800, [0.6]), (640, [0.5]), (480, [0.4])])
+        logger.info("memory \(describe(source), privacy: .public) \(data.count) bytes -> \(jpeg.count) bytes")
+        return ProcessedMemory(jpeg: jpeg, takenAt: takenAt(source))
+    }
+
+    private static func shrink(_ source: CGImageSource, to limit: Int, steps: [(maxPixel: Int, qualities: [Double])]) throws -> Data {
         var smallest = Data()
-        for maxPixel in [1600, 1280, 1024, 800] {
-            let image = try resized(source, maxPixel: maxPixel)
-            for quality in maxPixel == 1600 ? [0.8, 0.7, 0.6] : [0.6] {
+        for step in steps {
+            let image = try resized(source, maxPixel: step.maxPixel)
+            for quality in step.qualities {
                 smallest = try jpeg(image, quality: quality)
-                if smallest.count <= maxFullBytes { return smallest }
+                if smallest.count <= limit { return smallest }
             }
         }
         return smallest
+    }
+
+    private static func takenAt(_ source: CGImageSource) -> Date? {
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let exif = properties?[kCGImagePropertyExifDictionary] as? [CFString: Any]
+        guard let text = exif?[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return formatter.date(from: text)
     }
 
     private static func resized(_ source: CGImageSource, maxPixel: Int) throws -> CGImage {

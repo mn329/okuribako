@@ -93,6 +93,33 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))
     }
 
+    /// テンプレートで入力が埋まり、切り替えても自分で書いた文は残る
+    func testTemplateFillsTheForm() {
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["クリスマス"].tap()
+        XCTAssertEqual(title.value as? String, "メリークリスマス")
+        sleep(1)
+        shoot("template")
+        title.tap()
+        title.typeText("2026")
+        app.buttons["誕生日"].tap()
+        XCTAssertTrue((title.value as? String ?? "").contains("2026"))
+        let message = app.descendants(matching: .any).matching(NSPredicate(format: "value BEGINSWITH 'お誕生日おめでとう'")).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 3))
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.tabBars.buttons["つくった"].waitForExistence(timeout: 5))
+    }
+
+    /// 消した箱のウィジェットを押しても、エラーを出さずに一覧を開く
+    func testUnknownBoxLinkIsHarmless() {
+        XCUIDevice.shared.system.open(URL(string: "okuribako://box/5C7B0C0E-7C7B-4B1C-9F6E-0D8C3C1B2A11")!)
+        sleep(2)
+        XCTAssertTrue(app.descendants(matching: .any)["box-サンプルの箱"].exists)
+        XCTAssertFalse(app.staticTexts["notice"].exists)
+    }
+
     /// 作った直後に「送る」を押したら、その箱が送られる（「つくった」をまだ開いていなくても）
     func testNewestBoxIsTheOneToSend() {
         create("Alpha")

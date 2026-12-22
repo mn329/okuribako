@@ -33,6 +33,7 @@ struct StoreFixture {
             defaults: defaults,
             now: { date("2026-12-22T10:00:00+09:00") },
             processPhoto: { ProcessedPhoto(full: $0, thumb: Data("thumb".utf8)) },
+            processMemory: { ProcessedMemory(jpeg: $0) },
             delivery: delivery
         )
     }

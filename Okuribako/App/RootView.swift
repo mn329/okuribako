@@ -63,6 +63,14 @@ struct RootView: View {
 
     /// 届いたファイルか、`okuribako://receive/…` のリンク
     private func open(_ url: URL) {
+        if let id = BoxLink.id(from: url) {
+            // ウィジェットから。もう消した箱なら、一覧を開くだけ
+            guard let box = store.boxes.first(where: { $0.id == id }) else { return }
+            tab = box.origin
+            newBoxID = nil
+            Task { newBoxID = id }
+            return
+        }
         // 書きかけの箱は閉じない
         if sheet == .receive { sheet = nil }
         Task {

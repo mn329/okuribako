@@ -36,6 +36,33 @@ struct ImageProcessorTests {
         #expect(full.width == 300)
     }
 
+    @Test func memoriesAreSmallAndKeepOnlyTheDate() async throws {
+        let source = try makePhoto(width: 4000, height: 3000, orientation: 6, latitude: 35.68, takenAt: "2019:08:03 12:34:56")
+        let memory = try await ImageProcessor.processMemory(source)
+        let image = try info(memory.jpeg)
+        #expect(memory.jpeg.count <= 150_000)
+        #expect(image.height > image.width)
+        #expect(!image.hasGPS)
+        let day = Calendar.current.dateComponents([.year, .month, .day], from: try #require(memory.takenAt))
+        #expect(day == DateComponents(year: 2019, month: 8, day: 3))
+    }
+
+    @Test func memoryWithoutADateIsStillAccepted() async throws {
+        let memory = try await ImageProcessor.processMemory(try makePhoto(width: 300, height: 200, noise: false))
+        #expect(memory.takenAt == nil)
+        await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor.processMemory(Data([0])) }
+    }
+
+    @Test func memoriesFloatFromTheOldest() {
+        let day = { Date(timeIntervalSince1970: $0 * 86400) }
+        let memories = [
+            ProcessedMemory(jpeg: Data([1]), takenAt: nil), ProcessedMemory(jpeg: Data([2]), takenAt: day(20)),
+            ProcessedMemory(jpeg: Data([3]), takenAt: nil), ProcessedMemory(jpeg: Data([4]), takenAt: day(10)),
+        ]
+        // 日付の無い写真は、選んだ順で後ろに置く
+        #expect(memories.inFloatingOrder.map { $0.jpeg.first } == [4, 2, 1, 3])
+    }
+
     @Test func rejectsNonImageData() async {
         await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor.process(Data([0])) }
     }
@@ -57,7 +84,7 @@ private func info(_ data: Data) throws -> ImageInfo {
 }
 
 /// 圧縮しにくいノイズ画像（写真より厳しい条件）か、単色の画像を作る
-private func makePhoto(width: Int, height: Int, orientation: Int = 1, latitude: Double? = nil, noise: Bool = true) throws -> Data {
+private func makePhoto(width: Int, height: Int, orientation: Int = 1, latitude: Double? = nil, takenAt: String? = nil, noise: Bool = true) throws -> Data {
     let context = try #require(CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
@@ -76,6 +103,9 @@ private func makePhoto(width: Int, height: Int, orientation: Int = 1, latitude: 
             kCGImagePropertyGPSLatitude: latitude, kCGImagePropertyGPSLatitudeRef: "N",
             kCGImagePropertyGPSLongitude: 139.76, kCGImagePropertyGPSLongitudeRef: "E",
         ] as [CFString: Any]
+    }
+    if let takenAt {
+        properties[kCGImagePropertyExifDictionary] = [kCGImagePropertyExifDateTimeOriginal: takenAt] as [CFString: Any]
     }
     CGImageDestinationAddImage(destination, try #require(context.makeImage()), properties as CFDictionary)
     #expect(CGImageDestinationFinalize(destination))

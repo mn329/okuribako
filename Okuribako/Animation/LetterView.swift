@@ -4,10 +4,12 @@ import SwiftUI
 struct LetterView: View {
     let box: Box
     let photoURL: URL?
+    let memories: [UIImage]
     /// 写真のピントが合い、本文が浮かんでくる
     let revealed: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var viewing: MemoryIndex?
 
     var body: some View {
         ScrollView {
@@ -30,6 +32,7 @@ struct LetterView: View {
                     .textRenderer(LineReveal(progress: revealed ? 1 : 0))
                     .animation(reduceMotion ? nil : .linear(duration: 2.4).delay(0.5), value: revealed)
                     .padding(.top, 12)
+                if !memories.isEmpty { album.modifier(Rise(revealed: revealed, order: 6)) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(20)
@@ -40,6 +43,27 @@ struct LetterView: View {
         .background(Color(hex: 0xFFFDF8))
         .clipShape(.rect(cornerRadius: 36))
         .environment(\.colorScheme, .light)
+        .fullScreenCover(item: $viewing) { MemoryViewer(images: memories, index: $0.id) }
+    }
+
+    private var album: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("思い出")
+                .font(.system(.headline, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                ForEach(memories.indices, id: \.self) { index in
+                    Button { viewing = MemoryIndex(id: index) } label: {
+                        MemoryPrint(image: memories[index])
+                            .shadow(color: .black.opacity(0.18), radius: 5, y: 3)
+                            .rotationEffect(.degrees(index.isMultiple(of: 2) ? -1.5 : 1.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("思い出の写真 \(index + 1)")
+                }
+            }
+        }
+        .padding(.top, 32)
     }
 
     private var hero: some View {

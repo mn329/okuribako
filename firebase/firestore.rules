@@ -13,8 +13,8 @@ service cloud.firestore {
         && request.resource.data.openAt is timestamp;
       allow delete: if isOwner(resource.data);
 
-      // 箱の中身。開ける日を過ぎるまで、送り主以外には渡さない
-      match /content/main {
+      // 箱の中身（main）と、思い出の写真（memory0〜5）。開ける日を過ぎるまで、送り主以外には渡さない
+      match /content/{part} {
         function box() {
           return get(/databases/$(database)/documents/boxes/$(code)).data;
         }
@@ -22,9 +22,11 @@ service cloud.firestore {
         allow get: if request.auth != null
           && (isOwner(box()) || request.time >= box().openAt);
         // 箱と中身は同時に書くので、書き込み後の状態で持ち主を確かめる
-        allow create: if isOwner(request.resource.data)
+        allow create: if part.matches('main|memory[0-5]')
+          && isOwner(request.resource.data)
           && isOwner(getAfter(/databases/$(database)/documents/boxes/$(code)).data);
-        allow delete: if isOwner(resource.data);
+        // 写真が何枚あるか調べずに消せるよう、無いものを消すのは許す
+        allow delete: if request.auth != null && (resource == null || isOwner(resource.data));
       }
     }
   }

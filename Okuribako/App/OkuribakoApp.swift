@@ -1,4 +1,6 @@
+import OSLog
 import SwiftUI
+import WidgetKit
 
 @main
 struct OkuribakoApp: App {
@@ -8,6 +10,8 @@ struct OkuribakoApp: App {
         let store = Self.makeStore()
         // 最初の描画より前に入れて、「まだ箱がありません」が一瞬見えるのを防ぐ
         store.seedIfNeeded()
+        // アプリを更新した直後など、まだ渡していないとき
+        Self.updateWidget(store.boxes)
         _store = State(initialValue: store)
     }
 
@@ -27,7 +31,8 @@ struct OkuribakoApp: App {
                 persistence: BoxPersistence(directory: .temporaryDirectory.appending(path: name)),
                 defaults: UserDefaults(suiteName: name)!,
                 now: { .now },
-                delivery: delivery
+                delivery: delivery,
+                onChange: updateWidget
             )
         }
         #endif
@@ -35,7 +40,17 @@ struct OkuribakoApp: App {
             persistence: BoxPersistence(directory: .applicationSupportDirectory),
             defaults: .standard,
             now: { .now },
-            delivery: delivery
+            delivery: delivery,
+            onChange: updateWidget
         )
+    }
+
+    private static func updateWidget(_ boxes: [Box]) {
+        do {
+            try WidgetSnapshot(boxes: boxes).save()
+            WidgetCenter.shared.reloadAllTimelines()
+        } catch {
+            Logger(subsystem: "com.mn329.okuribako", category: "widget").error("ウィジェットに渡せません: \(error)")
+        }
     }
 }

@@ -61,6 +61,50 @@ test("ログインしていなければ何も見られない", async () => {
   await assertFails(getDoc(contentRef(stranger)));
 });
 
+const memoryRef = (db, index) => doc(db, "boxes", "K7QM3XPA", "content", `memory${index}`);
+function sendWithMemories(db, openAt, count = 6) {
+  const batch = writeBatch(db);
+  batch.set(boxRef(db), box(openAt));
+  batch.set(contentRef(db), content({ memoryCount: count }));
+  for (let i = 0; i < count; i++) batch.set(memoryRef(db, i), { photoBase64: "x", ownerUid: "sender" });
+  return batch.commit();
+}
+
+test("思い出の写真も、開ける日まで見られない", async () => {
+  await assertSucceeds(sendWithMemories(sender, Date.now() + HOUR));
+  for (let i = 0; i < 6; i++) await assertFails(getDoc(memoryRef(receiver, i)));
+  await assertSucceeds(getDoc(memoryRef(sender, 0)));
+});
+
+test("開ける日を過ぎたら、思い出の写真も見られる", async () => {
+  await sendWithMemories(sender, Date.now() - 1000);
+  for (let i = 0; i < 6; i++) await assertSucceeds(getDoc(memoryRef(receiver, i)));
+  await assertFails(getDoc(memoryRef(stranger, 0)));
+});
+
+test("思い出の写真は 6 枚まで、送り主だけが書ける", async () => {
+  await send(sender, Date.now() + HOUR);
+  await assertFails(setDoc(memoryRef(sender, 6), { photoBase64: "x", ownerUid: "sender" }));
+  await assertFails(setDoc(memoryRef(receiver, 0), { photoBase64: "x", ownerUid: "receiver" }));
+});
+
+test("何枚入っているか知らなくても、まとめて消せる", async () => {
+  await sendWithMemories(sender, Date.now() + HOUR, 2);
+  const everything = (db) => {
+    const batch = writeBatch(db);
+    for (let i = 0; i < 6; i++) batch.delete(memoryRef(db, i));
+    batch.delete(contentRef(db));
+    batch.delete(boxRef(db));
+    return batch.commit();
+  };
+  await assertFails(everything(receiver));
+  await assertSucceeds(everything(sender));
+  await env.withSecurityRulesDisabled(async (context) => {
+    const left = await getDocs(collection(context.firestore(), "boxes", "K7QM3XPA", "content"));
+    if (left.size !== 0) throw new Error(`${left.size} 件残っている`);
+  });
+});
+
 test("箱や中身を一覧できない", async () => {
   await send(sender, Date.now() - 1000);
   await assertFails(getDocs(collection(receiver, "boxes")));

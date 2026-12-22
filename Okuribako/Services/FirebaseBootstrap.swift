@@ -38,6 +38,8 @@ enum FirebaseBootstrap {
         let app = FirebaseApp.app(name: name)!
         let auth = Auth.auth(app: app)
         auth.useEmulator(withHost: "127.0.0.1", port: authPort)
+        // エミュレータは起動のたびに利用者を忘れるので、前回のログインは使えない
+        try? auth.signOut()
         let firestore = Firestore.firestore(app: app)
         let settings = FirestoreSettings()
         settings.host = "127.0.0.1:\(firestorePort)"

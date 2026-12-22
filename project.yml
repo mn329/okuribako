@@ -29,6 +29,11 @@ targets:
         product: FirebaseAuth
       - package: Firebase
         product: FirebaseFirestore
+      - target: OkuribakoWidget
+    entitlements:
+      path: Config/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mn329.okuribako]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mn329.okuribako
@@ -70,6 +75,31 @@ targets:
           SRC="${SRCROOT}/GoogleService-Info.plist"
           DST="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleService-Info.plist"
           if [ -f "$SRC" ]; then cp "$SRC" "$DST"; else rm -f "$DST"; fi
+  OkuribakoWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: OkuribakoWidget
+        excludes: ["Info.plist"]
+      - Okuribako/Models/Box.swift
+      - Okuribako/Models/WidgetSnapshot.swift
+    entitlements:
+      path: Config/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.mn329.okuribako]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mn329.okuribako.widget
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: OkuribakoWidget/Info.plist
+      properties:
+        CFBundleDisplayName: おくりばこ
+        CFBundleDevelopmentRegion: ja
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   OkuribakoTests:
     type: bundle.unit-test
     platform: iOS

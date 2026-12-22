@@ -103,6 +103,19 @@ struct DeliveryTests {
         #expect(delivery.fetchCount == 1)
     }
 
+    @Test func memoriesArriveWithTheContent() async throws {
+        let store = fixture.makeStore(delivery: delivery)
+        let memories = [Data("one".utf8), Data("two".utf8)]
+        try store.add(makeBox(), photo: photo, memories: memories)
+        let code = try await store.send(store.boxes[0])
+        #expect(delivery.stored[code]?.content.memories == memories)
+
+        _ = try await store.receive(code: code)
+        #expect(store.memoryURLs(for: store.boxes[1]).isEmpty)
+        let prepared = try await store.prepareForOpening(store.boxes[1])
+        #expect(try store.memoryURLs(for: prepared).map { try Data(contentsOf: $0) } == memories)
+    }
+
     @Test func openingOfflineLeavesTheBoxClosed() async throws {
         let (store, code) = try await storeWithSentBox()
         _ = try await store.receive(code: code)

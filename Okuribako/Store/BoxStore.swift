@@ -18,7 +18,10 @@ final class BoxStore {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let processPhoto: @Sendable (Data) async throws -> ProcessedPhoto
+    @ObservationIgnored private let processMemory: @Sendable (Data) async throws -> ProcessedMemory
     @ObservationIgnored private let delivery: (any BoxDelivery)?
+    /// 一覧が変わったあとに呼ばれる
+    @ObservationIgnored private let onChange: ([Box]) -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "com.mn329.okuribako", category: "store")
 
     init(
@@ -26,13 +29,17 @@ final class BoxStore {
         defaults: UserDefaults,
         now: @escaping () -> Date,
         processPhoto: @escaping @Sendable (Data) async throws -> ProcessedPhoto = ImageProcessor.process,
-        delivery: (any BoxDelivery)? = nil
+        processMemory: @escaping @Sendable (Data) async throws -> ProcessedMemory = ImageProcessor.processMemory,
+        delivery: (any BoxDelivery)? = nil,
+        onChange: @escaping ([Box]) -> Void = { _ in }
     ) {
         self.persistence = persistence
         self.defaults = defaults
         self.now = now
         self.processPhoto = processPhoto
+        self.processMemory = processMemory
         self.delivery = delivery
+        self.onChange = onChange
         do {
             boxes = try persistence.load()
         } catch {
@@ -66,13 +73,18 @@ final class BoxStore {
         }
     }
 
-    func add(_ box: Box, photo: ProcessedPhoto?) throws {
+    func memoryURLs(for box: Box) -> [URL] {
+        (box.memoryFileNames ?? []).map(persistence.photoURL)
+    }
+
+    func add(_ box: Box, photo: ProcessedPhoto?, memories: [Data] = []) throws {
         var box = box
         if let photo {
             let names = try persistence.writePhoto(photo, id: box.id)
             box.photoFileName = names.photo
             box.thumbFileName = names.thumb
         }
+        if !memories.isEmpty { box.memoryFileNames = try persistence.writeMemories(memories, id: box.id) }
         try commit(boxes + [box])
     }
 
@@ -111,7 +123,7 @@ final class BoxStore {
 
     func exportFile(_ box: Box) throws -> Data {
         let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
-        return try OkuribakoFile(box: box, photoJPEG: photo).encoded()
+        return try OkuribakoFile(box: box, photoJPEG: photo, memories: memoryData(of: box)).encoded()
     }
 
     func importFile(_ data: Data) async throws -> ImportResult {
@@ -119,13 +131,14 @@ final class BoxStore {
         if let existing = received(where: { $0.sourceID == file.id }) { return .duplicate(existing.id) }
         var photo: ProcessedPhoto?
         if let jpeg = file.photoJPEG { photo = try await processPhoto(jpeg) }
+        let memories = try await receivedMemories(file.memories ?? [])
         // 写真の処理中に同じファイルがもう一度開かれた場合
         if let existing = received(where: { $0.sourceID == file.id }) { return .duplicate(existing.id) }
         let box = Box(
             title: file.title, message: file.message, openDate: file.openDate, color: file.color,
             origin: .received, createdAt: now(), sourceID: file.id
         )
-        try add(box, photo: photo)
+        try add(box, photo: photo, memories: memories)
         return .added(box.id)
     }
 
@@ -151,10 +164,11 @@ final class BoxStore {
         while true {
             guard let box = boxes.first(where: { $0.id == id }) else { throw DeliveryError.notFound }
             let photo = try photoURL(for: box, thumbnail: false).map { try Data(contentsOf: $0) }
+            let content = BoxContent(message: box.message, photoJPEG: photo, memories: try memoryData(of: box))
             let code = box.pendingShareCode ?? ShareCode.generate()
             try update(id) { $0.pendingShareCode = code }
             do {
-                try await delivery.send(box, content: BoxContent(message: box.message, photoJPEG: photo), code: code)
+                try await delivery.send(box, content: content, code: code)
             } catch DeliveryError.codeTaken {
                 try update(id) { $0.pendingShareCode = nil }
                 continue
@@ -192,12 +206,25 @@ final class BoxStore {
             prepared.photoFileName = names.photo
             prepared.thumbFileName = names.thumb
         }
+        let memories = try await receivedMemories(content.memories)
+        if !memories.isEmpty { prepared.memoryFileNames = try persistence.writeMemories(memories, id: box.id) }
         prepared.isContentFetched = true
         try update(box.id) { $0 = prepared }
         return prepared
     }
 
     // MARK: -
+
+    private func memoryData(of box: Box) throws -> [Data] {
+        try memoryURLs(for: box).map { try Data(contentsOf: $0) }
+    }
+
+    /// 届いた写真も、大きさと枚数を確かめてから保存する
+    private func receivedMemories(_ memories: [Data]) async throws -> [Data] {
+        var processed: [Data] = []
+        for jpeg in memories.prefix(BoxContent.maxMemories) { processed.append(try await processMemory(jpeg).jpeg) }
+        return processed
+    }
 
     private func received(where matches: (Box) -> Bool) -> Box? {
         boxes.first { $0.origin == .received && matches($0) }
@@ -214,5 +241,6 @@ final class BoxStore {
     private func commit(_ updated: [Box]) throws {
         try persistence.save(updated)
         boxes = updated
+        onChange(updated)
     }
 }

@@ -15,11 +15,12 @@ struct OpenBoxView: View {
     @State private var sequence = OpeningSequence()
     @State private var preparation = Preparation.loading
     @State private var prepared: Box?
+    @State private var memories: [UIImage] = []
     @State private var isSending = false
 
     private var content: Box { prepared ?? box }
     /// 箱が奥へ沈み、背景が生成りに変わる
-    private var isLetterArriving: Bool { sequence.elapsed >= 2.56 }
+    private var isLetterArriving: Bool { sequence.letterElapsed >= 2.56 }
 
     var body: some View {
         ZStack {
@@ -29,6 +30,7 @@ struct OpenBoxView: View {
                 .scaleEffect(isLetterArriving ? 0.85 : 1)
                 .offset(y: isLetterArriving ? 60 : 0)
                 .animation(.easeInOut(duration: 0.7), value: isLetterArriving)
+            memoryCloud
             letter
             controls
         }
@@ -77,7 +79,7 @@ struct OpenBoxView: View {
             }
             .padding(.horizontal, 70)
             .padding(.top, 12)
-            .opacity(sequence.phase >= .rise ? 0 : 1)
+            .opacity(sequence.phase >= .memories ? 0 : 1)
             .animation(.easeOut(duration: 0.4), value: sequence.phase)
             Spacer(minLength: 0)
             stage
@@ -109,7 +111,7 @@ struct OpenBoxView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("gift-box")
         .accessibilityAction { openAtOnce() }
-        .accessibilityHidden(sequence.phase >= .rise)
+        .accessibilityHidden(sequence.phase >= .memories)
     }
 
     @ViewBuilder
@@ -137,13 +139,38 @@ struct OpenBoxView: View {
         .animation(.easeOut(duration: 0.3), value: sequence.phase >= .untie)
     }
 
+    // MARK: - 思い出の写真
+
+    @ViewBuilder
+    private var memoryCloud: some View {
+        if sequence.phase == .memories || (sequence.phase == .rise && !memories.isEmpty) {
+            ZStack(alignment: .bottom) {
+                // 手紙が大きくなる前に消えきる
+                MemoryCloud(images: memories, elapsed: sequence.memoryElapsed, recede: min(1, max(0, (sequence.letterElapsed - 1.86) / 0.9)))
+                Text("タップで手紙へ")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.6))
+                    .padding(.bottom, 24)
+                    .opacity(sequence.phase == .memories ? 1 : 0)
+                    .animation(.easeOut(duration: 0.3), value: sequence.phase)
+            }
+            .contentShape(.rect)
+            .onTapGesture { sequence.skipMemories(at: Date.now.timeIntervalSinceReferenceDate) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("思い出の写真が\(memories.count)枚、浮かんでいます")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("手紙へ進みます")
+            .accessibilityIdentifier("memory-cloud")
+        }
+    }
+
     // MARK: - 手紙
 
     @ViewBuilder
     private var letter: some View {
         if sequence.phase >= .rise {
-            let flight = LetterFlight.at(sequence.elapsed)
-            LetterView(box: content, photoURL: store.photoURL(for: content, thumbnail: false), revealed: sequence.elapsed >= 2.9)
+            let flight = LetterFlight.at(sequence.letterElapsed)
+            LetterView(box: content, photoURL: store.photoURL(for: content, thumbnail: false), memories: memories, revealed: sequence.letterElapsed >= 2.9)
                 .shadow(color: .black.opacity(0.16), radius: 24, y: 16)
                 .padding(.horizontal, 16)
                 .padding(.top, 64)
@@ -205,7 +232,10 @@ struct OpenBoxView: View {
     private func prepare() async {
         preparation = .loading
         do {
-            prepared = try await store.prepareForOpening(box)
+            let prepared = try await store.prepareForOpening(box)
+            self.prepared = prepared
+            memories = store.memoryURLs(for: prepared).compactMap { UIImage(contentsOfFile: $0.path) }
+            sequence.memoryCount = memories.count
             preparation = .ready
         } catch {
             preparation = .failed(openingMessage(for: error))

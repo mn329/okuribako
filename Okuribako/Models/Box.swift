@@ -20,6 +20,8 @@ struct Box: Identifiable, Codable, Hashable, Sendable {
     var origin: BoxOrigin
     var photoFileName: String?
     var thumbFileName: String?
+    /// 思い出の写真。演出で浮かぶ順。前の版で保存した箱には項目が無い
+    var memoryFileNames: [String]?
     var createdAt: Date
     var openedAt: Date?
     var shareCode: String?
@@ -49,6 +51,10 @@ extension Box {
 struct BoxContent: Sendable, Equatable {
     var message: String
     var photoJPEG: Data?
+    /// 思い出の写真。演出で浮かぶ順
+    var memories: [Data] = []
+
+    static let maxMemories = 6
 }
 
 extension BoxColor {

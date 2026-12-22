@@ -6,28 +6,33 @@ enum OkuribakoFileError: Error, Equatable {
 
 /// `.okuribako` ファイルの中身（JSON）
 struct OkuribakoFile: Codable, Sendable {
-    static let currentSchemaVersion = 1
+    static let currentSchemaVersion = 2
 
-    var schemaVersion = currentSchemaVersion
+    /// 2 で思い出の写真を加えた。使っていなければ 1 のままにして、古いアプリでも開けるようにする
+    var schemaVersion: Int
     var id: UUID
     var title: String
     var message: String
     var openDate: Date
     var color: BoxColor
     var photoJPEG: Data?
+    var memories: [Data]?
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, title, message, openDate, color
         case photoJPEG = "photoBase64"
+        case memories = "memoriesBase64"
     }
 
-    init(box: Box, photoJPEG: Data?) {
+    init(box: Box, photoJPEG: Data?, memories: [Data] = []) {
+        schemaVersion = memories.isEmpty ? 1 : 2
         id = box.id
         title = box.title
         message = box.message
         openDate = box.openDate
         color = box.color
         self.photoJPEG = photoJPEG
+        self.memories = memories.isEmpty ? nil : memories
     }
 
     func encoded() throws -> Data {

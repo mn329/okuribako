@@ -83,4 +83,51 @@ struct BoxStoreTests {
         let backup = fixture.directory.appending(path: "boxes.corrupt.json")
         #expect(try Data(contentsOf: backup) == Data("broken".utf8))
     }
+
+    @Test func memoriesAreSavedExportedAndDeleted() async throws {
+        let store = fixture.makeStore()
+        let memories = [Data("one".utf8), Data("two".utf8)]
+        try store.add(makeBox(), photo: photo, memories: memories)
+        let saved = fixture.makeStore()
+        let urls = saved.memoryURLs(for: saved.boxes[0])
+        #expect(try urls.map { try Data(contentsOf: $0) } == memories)
+
+        // ファイルで渡しても、同じ順で届く
+        _ = try await saved.importFile(try saved.exportFile(saved.boxes[0]))
+        #expect(try saved.memoryURLs(for: saved.boxes[1]).map { try Data(contentsOf: $0) } == memories)
+
+        try await saved.delete(saved.boxes[0])
+        #expect(!urls.isEmpty && urls.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
+    }
+
+    @Test func fileWithTooManyMemoriesIsCutToTheLimit() async throws {
+        let store = fixture.makeStore()
+        let file = OkuribakoFile(box: makeBox(), photoJPEG: nil, memories: (0..<50).map { Data([$0]) })
+        _ = try await store.importFile(file.encoded())
+        #expect(store.memoryURLs(for: store.boxes[0]).count == 6)
+    }
+
+    /// 思い出の写真に対応する前に保存した一覧も、そのまま読める
+    @Test func readsBoxesSavedBeforeMemoriesExisted() throws {
+        let json = """
+        [{"id":"5C7B0C0E-7C7B-4B1C-9F6E-0D8C3C1B2A11","title":"前の箱","message":"本文","openDate":"2026-12-24T15:00:00Z","color":"red",
+          "origin":"created","createdAt":"2026-12-22T01:00:00Z","isContentFetched":true}]
+        """
+        try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+        try Data(json.utf8).write(to: fixture.directory.appending(path: "boxes.json"))
+        let store = fixture.makeStore()
+        #expect(store.boxes.map(\.title) == ["前の箱"])
+        #expect(store.memoryURLs(for: try #require(store.boxes.first)).isEmpty)
+    }
+
+    @Test func tellsAboutEveryChange() async throws {
+        var seen: [[String]] = []
+        let store = BoxStore(
+            persistence: fixture.persistence, defaults: fixture.defaults, now: { .now },
+            onChange: { seen.append($0.map(\.title)) }
+        )
+        try store.add(makeBox(title: "A"), photo: nil)
+        try await store.delete(store.boxes[0])
+        #expect(seen == [["A"], []])
+    }
 }

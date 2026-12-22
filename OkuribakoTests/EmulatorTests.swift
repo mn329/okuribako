@@ -25,6 +25,19 @@ struct EmulatorTests {
         #expect(try await Self.receiver.fetchContent(for: received) == content)
     }
 
+    @Test func deliversAndDeletesTheLargestBox() async throws {
+        // いちばん大きい写真 1 枚と、思い出 6 枚
+        let content = BoxContent(
+            message: String(repeating: "あ", count: 2000), photoJPEG: Data(count: 500_000),
+            memories: (0..<6).map { Data(repeating: $0, count: 150_000) }
+        )
+        let code = try await Self.sender.sendNew(makeBox(openDate: date("2026-01-01T00:00:00+09:00")), content: content)
+        let received = try await Self.receiver.receive(code: code)
+        #expect(try await Self.receiver.fetchContent(for: received) == content)
+        try await Self.sender.delete(code: code)
+        await #expect(throws: DeliveryError.notFound) { try await Self.receiver.fetchContent(for: received) }
+    }
+
     @Test func hidesContentUntilTheDay() async throws {
         let code = try await Self.sender.sendNew(makeBox(openDate: .now.addingTimeInterval(3600)), content: BoxContent(message: "まだ"))
         let received = try await Self.receiver.receive(code: code)

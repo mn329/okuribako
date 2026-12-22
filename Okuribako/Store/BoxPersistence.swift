@@ -36,12 +36,21 @@ struct BoxPersistence: Sendable {
         return names
     }
 
+    func writeMemories(_ memories: [Data], id: UUID) throws -> [String] {
+        try FileManager.default.createDirectory(at: photosURL, withIntermediateDirectories: true)
+        return try memories.enumerated().map { index, jpeg in
+            let name = "\(id.uuidString)_memory\(index).jpg"
+            try jpeg.write(to: photoURL(name), options: .atomic)
+            return name
+        }
+    }
+
     func photoURL(_ fileName: String) -> URL {
         photosURL.appending(path: fileName)
     }
 
     func deletePhotos(of box: Box) throws {
-        for name in [box.photoFileName, box.thumbFileName].compactMap(\.self) {
+        for name in [box.photoFileName, box.thumbFileName].compactMap(\.self) + (box.memoryFileNames ?? []) {
             let url = photoURL(name)
             if FileManager.default.fileExists(atPath: url.path) {
                 try FileManager.default.removeItem(at: url)

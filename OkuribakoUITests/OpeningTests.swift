@@ -39,6 +39,48 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(letter.waitForExistence(timeout: 10))
     }
 
+    /// 思い出を選ぶ → 浮かぶ → 手紙の下に並ぶ → 大きく見る
+    func testMemoriesFloatAndStayInTheLetter() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["OKURIBAKO_TEST_STORE"] = "uitest-\(UUID().uuidString)"
+        app.launch()
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("思い出の箱")
+        app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
+        let photos = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        let count = min(6, photos.count)
+        for index in 0..<count { photos.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        shoot("memories-0-picker")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["思い出を外す"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.descendants(matching: .any)["思い出の写真 \(count)枚"].firstMatch.exists)
+        shoot("memories-1-create")
+        app.buttons["保存"].tap()
+
+        let card = app.descendants(matching: .any)["box-思い出の箱"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        sleep(1)
+        card.tap()
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].waitForExistence(timeout: 10))
+        app.descendants(matching: .any)["gift-box"].press(forDuration: 1.5)
+        XCTAssertTrue(app.descendants(matching: .any)["memory-cloud"].waitForExistence(timeout: 5))
+        let first = app.buttons["思い出の写真 1"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["思い出の写真 \(count)"].exists)
+        sleep(4)
+        shoot("memories-2-letter")
+        if !first.isHittable { app.swipeUp() }
+        first.tap()
+        XCTAssertTrue(app.images["思い出の写真 1"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("memories-3-viewer")
+    }
+
     /// 記事と README に載せる画面
     func testArticleScreenshots() {
         let app = XCUIApplication()
