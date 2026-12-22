@@ -32,6 +32,7 @@ struct ReceiveView: View {
                             }
                         }
                         .disabled(code == nil || isReceiving)
+                        .accessibilityIdentifier("receive-by-code")
                     } header: {
                         Text("コード")
                     } footer: {

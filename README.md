@@ -1,0 +1,73 @@
+# おくりばこ
+
+大切な日に開くメッセージ箱を作って、相手に届けられる iOS アプリです。箱は「開ける日」まで開きません。
+
+| 箱一覧 | 箱を作る | 開封 | 手紙 |
+|---|---|---|---|
+| ![箱一覧](docs/screenshots/list.png) | ![箱を作る](docs/screenshots/create.png) | ![開封](docs/screenshots/open.png) | ![手紙](docs/screenshots/letter.png) |
+
+- **作る**：タイトル、メッセージ、写真、開ける日、箱の色を選ぶ
+- **待つ**：一覧に残り日数が出る。早く開けようとすると、箱が揺れて断られる
+- **開ける**：長押しすると、リボンがほどけ、ふたが開き、手紙が飛び出す（RealityKit）
+- **届ける**：8 桁のコード（Firebase 経由）か、`.okuribako` ファイル（AirDrop など）で送る
+
+## 必要なもの
+
+- Xcode 26 以降 / iOS 26 以降（送る側・受け取る側とも）
+- コードで届けるときだけ：Firebase プロジェクト（無料の Spark プランで動きます）
+
+## 動かす
+
+1. `Okuribako.xcodeproj` を Xcode で開く
+2. シミュレータを選んで実行する
+
+Firebase を設定しなくても動きます。その場合、受け渡しはファイルだけになります。
+
+実機で動かすときは、`Config/Local.xcconfig` を作って Team ID を書きます（コミットされません）。
+
+```
+DEVELOPMENT_TEAM = あなたの Team ID
+```
+
+プロジェクトファイルは [XcodeGen](https://github.com/yonaskolb/XcodeGen) で作っています。ファイルを増やしたり `project.yml` を変えたりしたら、`xcodegen generate` を実行してください。
+
+## コードで届けられるようにする（Firebase）
+
+1. Firebase でプロジェクトを作り、iOS アプリ（Bundle ID：`com.mn329.okuribako`）を登録する
+2. Authentication で「匿名」を有効にし、Firestore を作る
+3. `GoogleService-Info.plist` をリポジトリの直下に置く（コミットされません。Bundle ID が違うファイルは無視します）
+4. セキュリティルールを反映する
+
+```sh
+cd firebase
+firebase deploy --only firestore:rules --project <プロジェクト ID>
+```
+
+### 中身が先に見えない仕組み
+
+箱の外側（タイトル・色・開ける日）と中身（メッセージ・写真）を別のドキュメントに分け、[セキュリティルール](firebase/firestore.rules)で、開ける日を過ぎるまで送り主以外の読み取りを拒否しています。端末の時計を進めても中身は取れません。
+
+`.okuribako` ファイルは中身を含むため、この保護は効きません。
+
+## テスト
+
+```sh
+# 単体テスト
+xcodebuild test -project Okuribako.xcodeproj -scheme Okuribako -destination 'platform=iOS Simulator,name=iPhone 17'
+
+# セキュリティルール（Node.js・Java・Firebase CLI が必要）
+npm --prefix firebase/tests install
+(cd firebase && firebase emulators:exec --only firestore --project demo-okuribako 'npm --prefix tests test')
+
+# エミュレータを使った送受信の結合テスト
+firebase/test-emulator.sh
+```
+
+画面を操作するテストは、スキーム `OkuribakoUITests` にあります。
+
+## 知っておいてほしいこと
+
+- ログインは匿名です。アプリを消すと匿名 ID も失われ、その端末から送った箱をサーバーから消せなくなります。
+- 写真は長辺 1600px 以下の JPEG にし、位置情報などのメタデータを取り除いてから保存・送信します。
+
+設計の詳細は [docs/superpowers/specs](docs/superpowers/specs/2026-12-22-okuribako-design.md) にあります。

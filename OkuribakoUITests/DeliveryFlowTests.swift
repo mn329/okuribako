@@ -44,7 +44,7 @@ final class DeliveryFlowTests: XCTestCase {
         field.tap()
         field.typeText(code.lowercased().replacingOccurrences(of: "-", with: ""))
         shoot("deliver-2-code")
-        app.buttons.matching(NSPredicate(format: "label == '受け取る' AND isHittable == true")).firstMatch.tap()
+        app.buttons["receive-by-code"].tap()
 
         let card = app.descendants(matching: .any)["box-From A"]
         XCTAssertTrue(card.waitForExistence(timeout: 20))

@@ -50,6 +50,16 @@ struct EmulatorTests {
     }
 }
 
+/// エミュレータが無くても動く
+@MainActor
+struct OfflineTests {
+    @Test(.timeLimit(.minutes(1))) func reportsOfflineWhenNothingAnswers() async {
+        let delivery = FirebaseBootstrap.emulator(name: "offline", authPort: 9, firestorePort: 9)
+        await #expect(throws: DeliveryError.offline) { try await delivery.receive(code: "K7QM3XPA") }
+        await #expect(throws: DeliveryError.offline) { try await delivery.send(makeBox(), content: BoxContent(message: "圏外")) }
+    }
+}
+
 private extension Date {
     var roundedToSecond: Date { Date(timeIntervalSince1970: timeIntervalSince1970.rounded()) }
 }

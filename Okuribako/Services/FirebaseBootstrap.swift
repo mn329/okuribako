@@ -30,17 +30,17 @@ enum FirebaseBootstrap {
 
     #if DEBUG
     /// 手元のエミュレータにつなぐ。`name` を変えると別の利用者になる
-    @MainActor static func emulator(name: String = "emulator") -> FirestoreDelivery {
+    @MainActor static func emulator(name: String = "emulator", authPort: Int = 9099, firestorePort: Int = 8080) -> FirestoreDelivery {
         let options = FirebaseOptions(googleAppID: "1:1234567890:ios:0123456789abcdef", gcmSenderID: "1234567890")
         options.projectID = "demo-okuribako"
         options.apiKey = "emulator"
         FirebaseApp.configure(name: name, options: options)
         let app = FirebaseApp.app(name: name)!
         let auth = Auth.auth(app: app)
-        auth.useEmulator(withHost: "127.0.0.1", port: 9099)
+        auth.useEmulator(withHost: "127.0.0.1", port: authPort)
         let firestore = Firestore.firestore(app: app)
         let settings = FirestoreSettings()
-        settings.host = "127.0.0.1:8080"
+        settings.host = "127.0.0.1:\(firestorePort)"
         settings.isSSLEnabled = false
         settings.cacheSettings = MemoryCacheSettings()
         firestore.settings = settings

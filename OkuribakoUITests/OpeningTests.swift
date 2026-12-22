@@ -29,6 +29,31 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(card.label.contains("ひらいた箱"), card.label)
     }
 
+    /// 記事と README に載せる画面
+    func testArticleScreenshots() {
+        let app = XCUIApplication()
+        app.launchEnvironment["OKURIBAKO_TEST_STORE"] = "uitest-\(UUID().uuidString)"
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["box-サンプルの箱"].waitForExistence(timeout: 10))
+        app.swipeLeft()
+        sleep(2)
+        shoot("article-list")
+        app.descendants(matching: .any)["box-3日後のおたのしみ"].tap()
+        sleep(1)
+        shoot("article-closed")
+        app.buttons["箱を作る"].firstMatch.tap()
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("メリークリスマス")
+        let message = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'メッセージ'")).firstMatch
+        message.tap()
+        message.typeText("いつもありがとう。来年もよろしくね。")
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.6)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+        sleep(1)
+        shoot("article-create")
+    }
+
     private func shoot(_ name: String) {
         guard let directory = ProcessInfo.processInfo.environment["SHOT_DIR"] else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(directory)/\(name).png"))
