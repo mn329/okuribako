@@ -73,8 +73,15 @@ final class BoxFlowTests: XCTestCase {
 
         XCUIDevice.shared.system.open(URL(string: "okuribako://receive/K7QM3XPA")!)
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["開く"]
-        if allow.waitForExistence(timeout: 3) { allow.tap() }
-        XCTAssertTrue(app.staticTexts["notice"].waitForExistence(timeout: 10), "結果が見える")
+        // 結果の表示は 3 秒で消えるので、先に待つ。確認が出る環境では「開く」を押す
+        let notice = app.staticTexts["notice"]
+        if !notice.waitForExistence(timeout: 3), allow.exists {
+            allow.tap()
+            _ = notice.waitForExistence(timeout: 5)
+        }
+        shoot("draft-notice")
+        XCTAssertTrue(notice.exists, "結果が見える")
+        XCTAssertTrue(title.exists, "書きかけの画面が閉じていない")
         XCTAssertEqual(title.value as? String, "Draft")
 
         app.buttons["キャンセル"].firstMatch.tap()
