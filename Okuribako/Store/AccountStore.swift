@@ -59,6 +59,8 @@ final class AccountStore {
         await friends.unregisterDevice()
         try service.signOut()
         provider = nil
+        // 次に入るアカウントでも、戻せるまでやり直す
+        hasRestored = false
         try friends.forget()
     }
 
@@ -68,6 +70,7 @@ final class AccountStore {
         try await friends.leave()
         try await service.deleteUser()
         provider = nil
+        hasRestored = false
         try friends.forget()
     }
 

@@ -30,6 +30,7 @@
 		379B64DD73A40919A5F9B006 /* AccountStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64EFE2657E1C52D6E79F04D5 /* AccountStoreTests.swift */; };
 		39E096802C4554E8E6F2B0F4 /* SaveCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA3194C65FBF818F6DA39DF /* SaveCardView.swift */; };
 		3FCDB4E58BBD8373E0E65F2A /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE19AD4FCCE080A8F37EFCD6 /* WidgetSnapshot.swift */; };
+		4151EB03F48157D200F70E16 /* JSONFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55B53D439AEC8892529D2880 /* JSONFile.swift */; };
 		4243CD12E5036398653784B9 /* UserMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90475B139AF1ADBE44FFD395 /* UserMessage.swift */; };
 		4991C516962868228971F318 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7FD25E276471838C899F94 /* AvatarView.swift */; };
 		4A4B9A0EA46E1B35E0535C45 /* BoxFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF4CF51E78236634FE35C9F /* BoxFlowTests.swift */; };
@@ -169,6 +170,7 @@
 		4F89C90F7427C50CE76BD244 /* OpeningSequenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpeningSequenceTests.swift; sourceTree = "<group>"; };
 		530FB464DB36CD1CDB8EBD4A /* ImageProcessorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageProcessorTests.swift; sourceTree = "<group>"; };
 		5408A8FA06CD78571F08A054 /* WidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTests.swift; sourceTree = "<group>"; };
+		55B53D439AEC8892529D2880 /* JSONFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONFile.swift; sourceTree = "<group>"; };
 		5C760E1D80EAD770B1A88386 /* BoxFileTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxFileTransfer.swift; sourceTree = "<group>"; };
 		5D8C0289037B2D1EC42FA5AA /* InviteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteView.swift; sourceTree = "<group>"; };
 		5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenBoxView.swift; sourceTree = "<group>"; };
@@ -450,6 +452,7 @@
 				B12BF7FB60B624A626275802 /* BoxPersistence.swift */,
 				DB89A23940A2229B2E196A0B /* BoxStore.swift */,
 				935C315D3F322B93290CC2AA /* FriendStore.swift */,
+				55B53D439AEC8892529D2880 /* JSONFile.swift */,
 			);
 			path = Store;
 			sourceTree = "<group>";
@@ -653,6 +656,7 @@
 				DE03C37F28C2643444D7D02A /* GiftStage.swift in Sources */,
 				30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */,
 				26D91749EFCF5752E16A0637 /* InviteView.swift in Sources */,
+				4151EB03F48157D200F70E16 /* JSONFile.swift in Sources */,
 				593E406DB981D7A9AC0DAB82 /* LetterImage.swift in Sources */,
 				159185FE5F076498793DF272 /* LetterPreview.swift in Sources */,
 				E737E036B2AE58CBC261FEE6 /* LetterStyle.swift in Sources */,

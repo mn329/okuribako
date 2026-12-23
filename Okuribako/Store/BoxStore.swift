@@ -9,7 +9,9 @@ final class BoxStore {
         case added(UUID), duplicate(UUID)
     }
 
-    private(set) var boxes: [Box]
+    private(set) var boxes: [Box] = []
+    /// 一覧を読めたか。読めるまでは保存しない。箱は端末にしか無いので、空の一覧で上書きすると戻せない
+    @ObservationIgnored private var isLoaded = false
 
     /// 送信中の箱
     private var uploads: [UUID: Task<String, any Error>] = [:]
@@ -20,7 +22,7 @@ final class BoxStore {
     @ObservationIgnored private let processPhoto: @Sendable (Data) async throws -> ProcessedPhoto
     @ObservationIgnored private let processMemory: @Sendable (Data) async throws -> ProcessedMemory
     @ObservationIgnored private let delivery: (any BoxDelivery)?
-    /// 一覧が変わったあとに呼ばれる
+    /// 一覧を読めたときと、変わったあとに呼ばれる
     @ObservationIgnored private let onChange: ([Box]) -> Void
     @ObservationIgnored private let logger = Logger(subsystem: "com.mn329.okuribako", category: "store")
 
@@ -40,13 +42,15 @@ final class BoxStore {
         self.processMemory = processMemory
         self.delivery = delivery
         self.onChange = onChange
-        do {
-            boxes = try persistence.load()
-        } catch {
-            boxes = []
-            logger.error("一覧を読めないため退避します: \(error)")
-            try? persistence.setAsideUnreadableIndex()
-        }
+        do { try loadIfNeeded() } catch { logger.error("一覧をまだ読めません: \(error)") }
+    }
+
+    /// ロック中に起こされたときなど、起動時に読めなかった一覧を読み直す
+    func loadIfNeeded() throws {
+        guard !isLoaded else { return }
+        boxes = try persistence.load()
+        isLoaded = true
+        onChange(boxes)
     }
 
     func seedIfNeeded() {
@@ -66,6 +70,7 @@ final class BoxStore {
             ),
         ]
         do {
+            try loadIfNeeded()
             try commit(boxes + samples)
             defaults.set(true, forKey: "didSeed")
         } catch {
@@ -78,6 +83,7 @@ final class BoxStore {
     }
 
     func add(_ box: Box, photo: ProcessedPhoto?, memories: [Data] = []) throws {
+        try loadIfNeeded()
         var box = box
         if let photo {
             let names = try persistence.writePhoto(photo, id: box.id)
@@ -90,6 +96,7 @@ final class BoxStore {
 
     /// 送った箱は、先にサーバーから消す。通信できなければ、やり直せるように端末側も残す
     func delete(_ box: Box) async throws {
+        try loadIfNeeded()
         guard !isSending(box) else { throw DeliveryError.sending }
         // 画面が持っている箱は、送る前の古い状態かもしれない
         let box = boxes.first { $0.id == box.id } ?? box
@@ -131,6 +138,7 @@ final class BoxStore {
     }
 
     func importFile(_ data: Data) async throws -> ImportResult {
+        try loadIfNeeded()
         let file = try OkuribakoFile.decode(data)
         if let existing = received(where: { $0.sourceID == file.id }) { return .duplicate(existing.id) }
         var photo: ProcessedPhoto?
@@ -191,6 +199,7 @@ final class BoxStore {
 
     /// 箱の外側だけを受け取る。中身は開けるときに取りに行く
     func receive(code: String, from senderName: String? = nil) async throws -> ImportResult {
+        try loadIfNeeded()
         guard let delivery else { throw DeliveryError.unavailable }
         if let existing = received(where: { $0.shareCode == code }) { return .duplicate(existing.id) }
         var box = try await delivery.receive(code: code)

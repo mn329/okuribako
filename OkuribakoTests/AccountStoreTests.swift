@@ -47,6 +47,20 @@ struct AccountStoreTests {
         #expect(friends.profile == before)
     }
 
+    /// 一度戻し終えたあとで別のアカウントに入り、途中で通信が切れても、次に開いたときに戻す
+    @Test func retriesTheRestoreAfterSigningInAgain() async throws {
+        let (account, friends, service) = make()
+        try await account.signIn(token)
+        try await account.restoreIfNeeded()
+        try await account.signOut()
+        server.profiles["phone"] = Profile(name: "あおい", code: "ABCDEFGH")
+        service.friends.isOffline = true
+        await #expect(throws: DeliveryError.offline) { try await account.signIn(token) }
+        service.friends.isOffline = false
+        try await account.restoreIfNeeded()
+        #expect(friends.profile?.name == "あおい")
+    }
+
     @Test func anotherPhoneGetsTheProfileBack() async throws {
         let old = FriendStore(service: FakeFriendService(server, me: "account"), directory: StoreFixture().directory)
         try await old.join(name: "あおい")

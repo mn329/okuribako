@@ -80,8 +80,26 @@ struct BoxStoreTests {
         let store = fixture.makeStore()
         #expect(store.boxes.isEmpty)
         try store.add(makeBox(), photo: nil)
-        let backup = fixture.directory.appending(path: "boxes.corrupt.json")
-        #expect(try Data(contentsOf: backup) == Data("broken".utf8))
+        // もう一度壊れても、前に退避した分を消さない
+        try Data("broken again".utf8).write(to: fixture.index)
+        _ = fixture.makeStore()
+        #expect(try fixture.setAside("boxes") == [Data("broken again".utf8), Data("broken".utf8)])
+    }
+
+    /// 箱は端末にしか無い。今だけ読めない一覧を、空の一覧で上書きしない
+    @Test func lockedIndexIsNeitherMovedNorOverwritten() throws {
+        let first = makeBox(title: "前からある箱"), second = makeBox(title: "新しい箱")
+        try fixture.makeStore().add(first, photo: nil)
+        let before = try Data(contentsOf: fixture.index)
+        try fixture.setLocked(true, fixture.index)
+        let store = fixture.makeStore()
+        #expect(throws: (any Error).self) { try store.add(second, photo: photo) }
+        try fixture.setLocked(false, fixture.index)
+        #expect(try Data(contentsOf: fixture.index) == before)
+        #expect(!FileManager.default.fileExists(atPath: fixture.persistence.photoURL("\(second.id.uuidString).jpg").path))
+        // 読めるようになったら、前の箱も戻る
+        try store.add(second, photo: nil)
+        #expect(store.boxes.map(\.title) == ["前からある箱", "新しい箱"])
     }
 
     @Test func memoriesAreSavedExportedAndDeleted() async throws {
@@ -128,6 +146,6 @@ struct BoxStoreTests {
         )
         try store.add(makeBox(title: "A"), photo: nil)
         try await store.delete(store.boxes[0])
-        #expect(seen == [["A"], []])
+        #expect(seen == [[], ["A"], []])
     }
 }

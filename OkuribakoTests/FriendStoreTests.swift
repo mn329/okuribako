@@ -23,6 +23,7 @@ final class FakeFriendService: FriendService {
     var me: String
     var losesReply = false
     var isOffline = false
+    var whileLoadingFriends: (() throws -> Void)?
 
     init(_ server: FakeFriendServer, me: String) {
         self.server = server
@@ -37,7 +38,10 @@ final class FakeFriendService: FriendService {
         server.profiles[me] = profile
         if losesReply { throw DeliveryError.offline }
     }
-    func profile() async throws -> Profile? { server.profiles[me] }
+    func profile() async throws -> Profile? {
+        if isOffline { throw DeliveryError.offline }
+        return server.profiles[me]
+    }
     func addDevice(_ token: String) async throws {
         if isOffline { throw DeliveryError.offline }
         server.requests += 1
@@ -85,7 +89,8 @@ final class FakeFriendService: FriendService {
     }
     func remove(_ friend: Friend) async throws { server.lists[me]?[friend.id]?.blocked = true }
     func friends() async throws -> [Friend] {
-        (server.lists[me] ?? [:]).filter { !$0.value.blocked }.map { Friend(id: $0.key, name: $0.value.name) }
+        try whileLoadingFriends?()
+        return (server.lists[me] ?? [:]).filter { !$0.value.blocked }.map { Friend(id: $0.key, name: $0.value.name) }
     }
     func notify(_ friend: Friend, boxCode: String) async throws {
         guard server.lists[friend.id]?[me]?.blocked == false else { throw FriendError.refused }
@@ -273,15 +278,32 @@ struct FriendStoreTests {
         #expect(try Data(contentsOf: try #require(kept.first)) == broken)
     }
 
-    /// ロック中などで読めないだけなら、壊れてはいないので動かさない
-    @Test func keepsRegistrationsThatAreOnlyLocked() async throws {
-        try await store(mine, me: "a").join(name: "あおい")
-        let file = mine.directory.appending(path: "friends.json")
-        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
-        _ = store(mine, me: "a")
-        #expect(FileManager.default.fileExists(atPath: file.path))
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-        #expect(store(mine, me: "a").profile?.name == "あおい")
+    /// ロック中などで読めないだけなら、動かさず、上書きもしない
+    @Test(arguments: ["friends.json", "cards.json"]) func lockedFilesAreNeitherMovedNorOverwritten(name: String) async throws {
+        let card = ProfileCard(bio: "ひとこと", icon: nil)
+        try await store(mine, me: "a").saveProfile(name: "あおい", handle: "", isListed: false, card: card)
+        let file = mine.directory.appending(path: name), before = try Data(contentsOf: file)
+        try mine.setLocked(true, file)
+        let a = store(mine, me: "a")
+        await #expect(throws: (any Error).self) { try await a.saveProfile(name: "べつの名前", handle: "", isListed: false, card: ProfileCard()) }
+        try mine.setLocked(false, file)
+        #expect(try Data(contentsOf: file) == before)
+        // 読めるようになったら、元に戻る
+        try await a.refresh()
+        #expect(a.profile?.name == "あおい")
+        #expect(a.myCard == card)
+    }
+
+    /// 取りに行っているあいだにログアウトしたら、前の人のフレンドを書き戻さない
+    @Test func signingOutDuringARefreshStaysSignedOut() async throws {
+        let (_, b) = try await pair()
+        let service = FakeFriendService(server, me: "a"), a = FriendStore(service: service, directory: mine.directory)
+        #expect(!a.friends.isEmpty)
+        service.whileLoadingFriends = { try a.forget() }
+        try? await a.refresh()
+        #expect(a.friends.isEmpty)
+        #expect(store(mine, me: "a").friends.isEmpty)
+        #expect(b.profile != nil)
     }
 
     @Test func staysQuietUntilJoined() async throws {

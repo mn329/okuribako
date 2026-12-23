@@ -4,29 +4,13 @@ import Foundation
 struct BoxPersistence: Sendable {
     let directory: URL
 
-    private var indexURL: URL { directory.appending(path: "boxes.json") }
+    private var index: JSONFile<[Box]> { JSONFile(url: directory.appending(path: "boxes.json"), usesISO8601Dates: true) }
     private var photosURL: URL { directory.appending(path: "Photos") }
 
-    func load() throws -> [Box] {
-        guard FileManager.default.fileExists(atPath: indexURL.path) else { return [] }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode([Box].self, from: Data(contentsOf: indexURL))
-    }
+    /// 今だけ読めないときは投げる（`JSONFile`）
+    func load() throws -> [Box] { try index.load() ?? [] }
 
-    func save(_ boxes: [Box]) throws {
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(boxes).write(to: indexURL, options: .atomic)
-    }
-
-    /// 読めなくなった一覧を、上書きせずに退避する
-    func setAsideUnreadableIndex() throws {
-        let backup = directory.appending(path: "boxes.corrupt.json")
-        try? FileManager.default.removeItem(at: backup)
-        try FileManager.default.moveItem(at: indexURL, to: backup)
-    }
+    func save(_ boxes: [Box]) throws { try index.save(boxes) }
 
     func writePhoto(_ photo: ProcessedPhoto, id: UUID) throws -> (photo: String, thumb: String) {
         try FileManager.default.createDirectory(at: photosURL, withIntermediateDirectories: true)

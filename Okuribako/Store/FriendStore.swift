@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 /// 自分の名前とコード、フレンドの一覧。登録するまでは、サーバーと通信しない
 @MainActor
@@ -15,7 +16,7 @@ final class FriendStore {
         var friends: [Friend] = []
     }
 
-    private var saved: Saved
+    private var saved = Saved()
     var profile: Profile? { saved.profile }
     var friends: [Friend] { saved.friends }
     /// 届いた申請と、承認を待っている申請
@@ -34,29 +35,31 @@ final class FriendStore {
 
     @ObservationIgnored private let service: (any FriendService)?
     /// 登録を失うとコードも相手も失うので、書き終わりを待てるファイルに置く
-    @ObservationIgnored private let file: URL
+    @ObservationIgnored private let file: JSONFile<Saved>
     /// 写真は、失っても取り直せるので分けて置く
-    @ObservationIgnored private let cardFile: URL
+    @ObservationIgnored private let cardFile: JSONFile<SavedCards>
+    /// 読めるまでは保存しない。空の内容で上書きすると、コードもフレンドも失う
+    @ObservationIgnored private var isLoaded = false
+    @ObservationIgnored private let logger = Logger(subsystem: "com.mn329.okuribako", category: "friends")
     @ObservationIgnored private var deviceToken: String?
     @ObservationIgnored private var isDeviceRegistered = false
     @ObservationIgnored private var isCollecting = false
 
     init(service: (any FriendService)?, directory: URL) {
         self.service = service
-        file = directory.appending(path: "friends.json")
-        do {
-            saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))
-        } catch is DecodingError {
-            saved = Saved()
-            // 壊れた登録を上書きしない
-            try? FileManager.default.moveItem(at: file, to: directory.appending(path: "friends-unreadable-\(UUID().uuidString).json"))
-        } catch {
-            // まだ無いか、ロック中などで今だけ読めない
-            saved = Saved()
-        }
-        cardFile = directory.appending(path: "cards.json")
-        savedCards = (try? JSONDecoder().decode(SavedCards.self, from: Data(contentsOf: cardFile))) ?? SavedCards()
+        file = JSONFile(url: directory.appending(path: "friends.json"))
+        cardFile = JSONFile(url: directory.appending(path: "cards.json"))
+        do { try loadIfNeeded() } catch { logger.error("登録をまだ読めません: \(error)") }
+    }
+
+    /// ロック中に起こされたときなど、起動時に読めなかった内容を読み直す
+    func loadIfNeeded() throws {
+        guard !isLoaded else { return }
+        let saved = try file.load() ?? Saved(), savedCards = try cardFile.load() ?? SavedCards()
+        self.saved = saved
+        self.savedCards = savedCards
         cards = savedCards.friends
+        isLoaded = true
     }
 
     var isAvailable: Bool { service != nil }
@@ -148,6 +151,7 @@ final class FriendStore {
         change(&new)
         guard new != old else { return }
         try await available().publish(new)
+        try stillSignedIn(as: old.code)
         try save { $0.profile = new }
     }
 
@@ -193,9 +197,11 @@ final class FriendStore {
 
     /// 相手が追加してくれた分も含めて、一覧を取り直す
     func refresh() async throws {
-        guard profile != nil else { return }
+        try loadIfNeeded()
+        guard let code = profile?.code else { return }
         let service = try available()
         let current = try await service.friends()
+        try stillSignedIn(as: code)
         try setFriends(current)
         // コードでの追加など、別の道でフレンドになっていたら、残った申請を片付ける
         let ids = Set(current.map(\.id))
@@ -206,6 +212,7 @@ final class FriendStore {
         for request in try await service.sentRequests() {
             if ids.contains(request.id) { try? await service.cancelRequest(to: request) } else { outgoing.append(request) }
         }
+        try stillSignedIn(as: code)
         requests = incoming
         sentRequests = outgoing
     }
@@ -280,6 +287,8 @@ final class FriendStore {
 
     /// フレンドから届いた箱を取り込み、送り主の名前を返す
     func collect(into boxes: BoxStore) async throws -> [String] {
+        try loadIfNeeded()
+        try boxes.loadIfNeeded()
         guard profile != nil, let service, !isCollecting else { return [] }
         isCollecting = true
         defer { isCollecting = false }
@@ -308,8 +317,14 @@ final class FriendStore {
     // MARK: -
 
     private func available() throws -> any FriendService {
+        try loadIfNeeded()
         guard let service else { throw DeliveryError.unavailable }
         return service
+    }
+
+    /// 通信しているあいだにログアウトしたら、前の人の内容を書き戻さない
+    private func stillSignedIn(as code: String) throws {
+        guard profile?.code == code else { throw CancellationError() }
     }
 
     private func valid(_ name: String) throws -> String {
@@ -324,22 +339,19 @@ final class FriendStore {
     }
 
     private func saveCards(_ change: (inout SavedCards) -> Void) throws {
+        try loadIfNeeded()
         var updated = savedCards
         change(&updated)
-        try write(updated, to: cardFile)
+        try cardFile.save(updated)
         savedCards = updated
-    }
-
-    private func write(_ value: some Encodable, to file: URL) throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 
     /// 保存できたときだけ画面の状態を変える
     private func save(_ change: (inout Saved) -> Void) throws {
+        try loadIfNeeded()
         var updated = saved
         change(&updated)
-        try write(updated, to: file)
+        try file.save(updated)
         saved = updated
     }
 }

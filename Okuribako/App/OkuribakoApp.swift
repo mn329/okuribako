@@ -20,8 +20,6 @@ struct OkuribakoApp: App {
         if !defaults.bool(forKey: "didSeed"), Self.showsOnboarding { defaults.set(true, forKey: Self.onboardingKey) }
         // 最初の描画より前に入れて、「まだ箱がありません」が一瞬見えるのを防ぐ
         store.seedIfNeeded()
-        // アプリを更新した直後など、まだ渡していないとき
-        Self.updateWidget(store.boxes)
         _store = State(initialValue: store)
         let friends = FriendStore(service: delivery, directory: directory)
         _friends = State(initialValue: friends)

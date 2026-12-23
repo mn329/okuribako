@@ -27,6 +27,20 @@ struct StoreFixture {
     let defaults = UserDefaults(suiteName: "test-\(UUID().uuidString)")!
     var persistence: BoxPersistence { BoxPersistence(directory: directory) }
 
+    var index: URL { directory.appending(path: "boxes.json") }
+
+    /// ロック中の端末のように、ファイルはあるのに読めなくする
+    func setLocked(_ isLocked: Bool, _ file: URL) throws {
+        try FileManager.default.setAttributes([.posixPermissions: isLocked ? 0 : 0o600], ofItemAtPath: file.path)
+    }
+
+    /// 壊れていて退避したファイルの中身
+    func setAside(_ name: String) throws -> [Data] {
+        try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("\(name)-unreadable-") }
+            .map { try Data(contentsOf: $0) }.sorted { $0.count > $1.count }
+    }
+
     func makeStore(delivery: (any BoxDelivery)? = nil) -> BoxStore {
         BoxStore(
             persistence: persistence,

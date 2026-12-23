@@ -190,7 +190,12 @@ struct RootView: View {
         #if DEBUG
         if OkuribakoApp.checksOnlyInBackground { return true }
         #endif
-        do { try await account.restoreIfNeeded() } catch { return false }
+        // 読めなかった内容があれば、サーバーから戻す前に読み直す
+        do {
+            try store.loadIfNeeded()
+            try friends.loadIfNeeded()
+            try await account.restoreIfNeeded()
+        } catch { return false }
         if let token = push.token {
             do { try await friends.registerDevice(token) } catch { PushReceiver.logger.error("通知の宛先を保存できません: \(error, privacy: .public)") }
         }
