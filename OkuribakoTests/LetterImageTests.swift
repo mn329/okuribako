@@ -33,10 +33,42 @@ struct LetterImageTests {
         #expect(try #require(image.cgImage).height <= Int(LetterImage.maxPixels) + 4)
     }
 
+    /// 短い手紙でも、横長の切れ端にならない
+    @Test func shortCardsKeepAPortraitShape() throws {
+        let image = try LetterImage.render(box: box(message: ""), photo: nil, memories: [])
+        #expect(image.size.height / image.size.width >= 1.24)
+    }
+
+    /// 写真は枚数に合わせて並べ、最後の段に 1 枚だけ余らせない
+    @Test(arguments: [(1, [1]), (2, [2]), (3, [3]), (4, [2, 2]), (5, [2, 3]), (6, [3, 3])])
+    func arrangesMemoriesInFullRows(count: Int, rows: [Int]) {
+        #expect(SavedCard.rows(for: count).map(\.count) == rows)
+        #expect(SavedCard.rows(for: count).flatMap { $0 } == Array(0..<count))
+    }
+
     @Test func includesMemories() throws {
-        let without = try LetterImage.render(box: box(message: "本文"), photo: nil, memories: [])
-        let with = try LetterImage.render(box: box(message: "本文"), photo: nil, memories: [photo(.red), photo(.blue)])
+        let without = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [])
+        let with = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [photo(.red), photo(.blue)])
         #expect(with.size.height > without.size.height + 100)
+    }
+
+    /// 最後の 1 文字を変えたら、画像も変わる（「…」で省かれていない）
+    @Test(arguments: [1, 3, 5, 8, 12], [false, true])
+    func theLastLineIsAlwaysVisible(lines: Int, hasPhoto: Bool) throws {
+        let body = String(repeating: "笑顔いっぱいの一年になりますように。\n", count: lines)
+        let images = try ["春", "秋"].map {
+            try LetterImage.render(box: box(message: body + $0), photo: hasPhoto ? photo(.red) : nil, memories: []).pngData()
+        }
+        #expect(images[0] != images[1])
+    }
+
+    /// ほかのアプリに渡すファイルは、開き直しても同じ大きさの画像
+    @Test func makesAFileToShare() throws {
+        let image = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [])
+        let file = try LetterImage.file(for: image)
+        let shared = try #require(UIImage(contentsOfFile: file.path))
+        #expect(file.pathExtension == "jpg")
+        #expect(shared.cgImage?.width == image.cgImage?.width && shared.cgImage?.height == image.cgImage?.height)
     }
 
     /// 便箋の色と、メインの写真が写っている

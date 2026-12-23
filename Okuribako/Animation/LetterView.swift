@@ -27,8 +27,8 @@ struct LetterView: View {
     }
 }
 
-/// 手紙の紙面。画面と、保存する画像の両方で使う
-struct LetterPage: View {
+/// 手紙の紙面
+private struct LetterPage: View {
     let box: Box
     let photo: UIImage?
     let memories: [UIImage]
@@ -70,7 +70,6 @@ struct LetterPage: View {
             Text("思い出")
                 .font(style.font.headline)
                 .accessibilityAddTraits(.isHeader)
-            // 画像にするときも描かれるように、遅延しない並べ方にする
             Grid(horizontalSpacing: 10, verticalSpacing: 12) {
                 ForEach(Array(stride(from: 0, to: memories.count, by: 3)), id: \.self) { row in
                     GridRow {

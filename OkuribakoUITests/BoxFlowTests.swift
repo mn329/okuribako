@@ -247,6 +247,17 @@ final class BoxFlowTests: XCTestCase {
         sleep(6)
         shoot("letter-3-opened")
         app.buttons["カードを保存"].tap()
+        XCTAssertTrue(app.images["保存する画像"].waitForExistence(timeout: 10), "保存する前に、仕上がりが見える")
+        sleep(1)
+        shoot("save-preview")
+        app.buttons["共有"].tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 15), "ほかのアプリへ渡せる")
+        sleep(2)
+        shoot("save-share")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() // 外側を押して閉じる
+        XCTAssertTrue(shareSheet.waitForNonExistence(timeout: 5))
+        app.buttons["写真に保存"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
         // 一度許可していれば、確認は出ずにすぐ保存される。表示は 3 秒で消えるので、先に待つ
         let saved = app.staticTexts["写真に保存しました"]
@@ -257,6 +268,7 @@ final class BoxFlowTests: XCTestCase {
             if allow.exists { allow.tap() }
         }
         XCTAssertTrue(isSaved)
+        XCTAssertFalse(app.buttons["写真に保存"].exists, "保存したら手紙に戻る")
         shoot("letter-4-saved")
     }
 

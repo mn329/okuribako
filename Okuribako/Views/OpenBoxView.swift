@@ -17,6 +17,8 @@ struct OpenBoxView: View {
     @State private var photo: UIImage?
     @State private var memories: [UIImage] = []
     @State private var isSending = false
+    @State private var isSaving = false
+    /// 保存した直後の数秒だけ true
     @State private var isSaved = false
 
     private var content: Box { prepared ?? box }
@@ -45,6 +47,13 @@ struct OpenBoxView: View {
             if phase == .read { markOpened() }
         }
         .sheet(isPresented: $isSending) { SendBoxView(box: content) }
+        .sheet(isPresented: $isSaving) {
+            SaveCardView(box: content, photo: photo, memories: memories) { withAnimation { isSaved = true } }
+        }
+        .task(id: isSaved) {
+            guard isSaved, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            withAnimation { isSaved = false }
+        }
     }
 
     // MARK: - 背景と箱
@@ -154,10 +163,12 @@ struct OpenBoxView: View {
             Button("閉じる", systemImage: "xmark") { dismiss() }
             Spacer()
             if sequence.phase == .read {
-                SaveLetterButton(box: content, photo: photo, memories: memories, isSaved: $isSaved)
+                Button("カードを保存", systemImage: isSaved ? "checkmark" : "square.and.arrow.down") { isSaving = true }
+                    .contentTransition(.symbolEffect(.replace))
+                    .sensoryFeedback(.success, trigger: isSaved) { _, isSaved in isSaved }
             }
             if box.origin == .created && sequence.phase == .read {
-                Button("送る", systemImage: "square.and.arrow.up") { isSending = true }
+                Button("送る", systemImage: "paperplane") { isSending = true }
             }
         }
         .labelStyle(.iconOnly)
