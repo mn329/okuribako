@@ -428,6 +428,9 @@ test("人と箱を通報できる。通報は、だれも読めず、消せな�
   await assertSucceeds(report(receiver, "sender", { reason: "inappropriate" }));
   // 箱は、ログインしていない人にも届く
   await assertSucceeds(report(login("receiver", "anonymous"), BOX, { kind: "box" }));
+  // 箱を消して逃げられても分かるように、送り主も残す
+  await assertSucceeds(report(receiver, BOX, { kind: "box", owner: "sender" }));
+  await assertFails(report(receiver, BOX, { kind: "box", owner: 1 }));
   await assertFails(getDoc(doc(receiver, "reports", "receiver_sender")));
   await assertFails(getDocs(collection(receiver, "reports")));
   await assertFails(deleteDoc(doc(receiver, "reports", "receiver_sender")));

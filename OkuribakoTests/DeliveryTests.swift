@@ -283,7 +283,7 @@ struct DeliveryTests {
     @Test func forgettingSentBoxesLetsThemBeSentAgain() async throws {
         let (store, code) = try await storeWithSentBox()
         try store.markDelivered(store.boxes[0], to: "friend")
-        try store.forgetSent()
+        try store.forgetSent(code)
         #expect(store.boxes[0].shareCode == nil && store.boxes[0].deliveredTo == nil)
         #expect(try await store.send(store.boxes[0]) != code)
     }

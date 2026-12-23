@@ -94,6 +94,9 @@ final class FakeFriendService: FriendService {
         server.asks[friend.id]?[me] = nil
         server.lists[me, default: [:]][friend.id] = (friend.name, true)
     }
+    func blocked() async throws -> [Friend] {
+        (server.lists[me] ?? [:]).filter { $0.value.blocked }.map { Friend(id: $0.key, name: $0.value.name) }
+    }
     func report(_ target: ReportTarget, reason: ReportReason) async throws {
         if isOffline { throw DeliveryError.offline }
         server.reports.append(target)
@@ -369,7 +372,9 @@ struct FriendStoreTests {
         try await a.refresh()
         let person = try #require(a.requests.first)
         try await a.block(person)
-        #expect(a.requests.isEmpty)
+        #expect(a.requests.isEmpty && a.isBlocked("b"))
+        try await a.refresh()
+        #expect(a.isBlocked("b") && !a.isBlocked("c"))
         await #expect(throws: FriendError.refused) { try await b.request(FoundUser(id: "a", handle: "aoi_1225", name: "あおい")) }
     }
 
@@ -392,6 +397,6 @@ struct FriendStoreTests {
         await #expect(throws: FriendError.offensive) { try await a.saveProfile(name: "あおい", handle: "Fuck_you", isListed: true, card: ProfileCard()) }
         #expect(a.profile == nil)
         // 似ているだけの言葉は通す
-        try await a.saveProfile(name: "パチンコ好き", handle: "grape_12", isListed: true, card: ProfileCard(bio: "ロマンコミック"))
+        try await a.saveProfile(name: "パチンコ好き", handle: "grape_12", isListed: true, card: ProfileCard(bio: "こころすこやかにロマンコミック"))
     }
 }

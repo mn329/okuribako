@@ -68,9 +68,14 @@ enum SignInFlow {
         }
     }
 
+    /// 英数字だけにする。Firebase の SDK は記号を変換せずに送るので、Base64 の「+」が空白に化けて照合に失敗する
+    static func makeNonce() -> String {
+        SymmetricKey(size: .bits256).withUnsafeBytes { $0.map { String(format: "%02x", $0) }.joined() }
+    }
+
     private static func apple(_ controller: AuthorizationController) async throws -> SignInToken? {
         // 盗み見た応答を使い回されないよう、毎回違う値を混ぜる
-        let nonce = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0).base64EncodedString() }
+        let nonce = makeNonce()
         // 名前とメールアドレスは使わないので、求めない
         let request = ASAuthorizationAppleIDProvider().createRequest()
         request.nonce = SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()

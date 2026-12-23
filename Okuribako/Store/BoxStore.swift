@@ -133,11 +133,11 @@ final class BoxStore {
         try await delete(box)
     }
 
-    /// サーバーの箱がすべて消えたあと。作った箱は残し、また送れるようにする
-    func forgetSent() throws {
+    /// サーバーの箱が消えたあと。作った箱は残し、また送れるようにする
+    func forgetSent(_ code: String) throws {
         try loadIfNeeded()
         try commit(boxes.map { box in
-            guard box.origin == .created else { return box }
+            guard box.origin == .created, (box.shareCode ?? box.pendingShareCode) == code else { return box }
             var box = box
             box.shareCode = nil
             box.pendingShareCode = nil
@@ -177,6 +177,8 @@ final class BoxStore {
     // MARK: - コードでの受け渡し
 
     var canDeliverByCode: Bool { delivery != nil }
+
+    var isSendingAny: Bool { !uploads.isEmpty }
 
     func isSending(_ box: Box) -> Bool { uploads[box.id] != nil }
 

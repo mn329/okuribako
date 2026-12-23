@@ -101,6 +101,8 @@ protocol FriendService: Sendable {
     func remove(_ friend: Friend) async throws
     /// フレンドでない人にも使える。届いた申請と、出した申請も消す
     func block(_ friend: Friend) async throws
+    /// 外した人と、ブロックした人
+    func blocked() async throws -> [Friend]
     func report(_ target: ReportTarget, reason: ReportReason) async throws
     func friends() async throws -> [Friend]
     func notify(_ friend: Friend, boxCode: String) async throws

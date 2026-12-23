@@ -160,25 +160,35 @@ extension FirestoreDelivery: FriendService {
     func report(_ target: ReportTarget, reason: ReportReason) async throws {
         try await run { [self] in
             let me = try await signIn()
-            let (kind, id) = switch target {
-            case .person(let id): ("person", id)
-            case .box(let code): ("box", code)
+            let kind: String, id: String, owner: String?
+            switch target {
+            case .person(let person): (kind, id, owner) = ("person", person, nil)
+            case .box(let code):
+                // 送り主が箱を消しても、だれの箱だったか分かるようにする
+                let box = try await firestore.collection("boxes").document(code).getDocument(source: .server).data()
+                (kind, id, owner) = ("box", code, box?["ownerUid"] as? String)
             }
             let report = firestore.collection("reports").document("\(me)_\(id)")
             try await write {
-                $0.setData([
+                var data: [String: Any] = [
                     "reporterUid": me, "kind": kind, "target": id, "reason": reason.rawValue, "createdAt": FieldValue.serverTimestamp(),
-                ], forDocument: report)
+                ]
+                data["owner"] = owner
+                $0.setData(data, forDocument: report)
             }
         }
     }
 
-    func friends() async throws -> [Friend] {
+    func friends() async throws -> [Friend] { try await friends(blocked: false) }
+
+    func blocked() async throws -> [Friend] { try await friends(blocked: true) }
+
+    private func friends(blocked: Bool) async throws -> [Friend] {
         try await run { [self] in
             let me = try await signIn()
             return try await person(me).collection("friends").getDocuments(source: .server).documents.compactMap { document in
                 let data = document.data()
-                guard data["blocked"] as? Bool == false, let name = data["name"] as? String else { return nil }
+                guard data["blocked"] as? Bool == blocked, let name = data["name"] as? String else { return nil }
                 return Friend(id: document.documentID, name: name)
             }
         }

@@ -1,3 +1,5 @@
+import Foundation
+
 /// だれでも見られるプロフィールに、載せない言葉。漏れた分は、通報で対応する
 enum ContentFilter {
     /// 「パチンコ」のような普通の言葉まで断らないよう、カタカナをひらがなに直しては比べない
@@ -9,7 +11,8 @@ enum ContentFilter {
 
     static func isOffensive(_ text: String) -> Bool {
         // 間に記号や空白を挟んで避けられないようにする
-        let text = text.lowercased().filter { $0.isLetter || $0.isNumber }
+        // 「こころすこやか」を「ころす」と間違えない
+        let text = text.lowercased().filter { $0.isLetter || $0.isNumber }.replacingOccurrences(of: "こころす", with: "")
         return words.contains { text.contains($0) }
     }
 }

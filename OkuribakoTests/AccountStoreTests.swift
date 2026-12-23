@@ -30,8 +30,15 @@ final class FakeAccountService: AccountService {
     }
     func signOut() throws { provider = nil }
     func confirm(_ token: SignInToken) async throws { if !confirms { throw AccountError.mismatch } }
-    func deleteSentBoxes() async throws {
+    /// サーバーにある、この利用者の箱。`failsAfter` 個消したところで通信が切れる
+    var sentCodes: [String] = []
+    var failsAfter = Int.max
+    func deleteSentBoxes(_ onDelete: (String) throws -> Void) async throws {
         if friends.isOffline { throw DeliveryError.offline }
+        for (index, code) in sentCodes.enumerated() {
+            if index >= failsAfter { throw DeliveryError.offline }
+            try onDelete(code)
+        }
         // 登録やログインを先に消すと、箱を消せる人がいなくなる
         hasDeletedBoxes = friends.server.profiles[friends.me] != nil && !isDeleted
     }
@@ -219,12 +226,54 @@ struct AccountStoreTests {
         #expect(busy.isAskingToSwitch && named.profile?.name == "かり")
     }
 
+    /// 途中で通信が切れても、消えた箱だけが送る前に戻る。前の利用者で送った箱は消せないので、控えを残す
+    @Test func onlyForgetsBoxesThatWereDeleted() async throws {
+        let (account, friends, service) = make()
+        let boxes = StoreFixture().makeStore(delivery: FakeDelivery())
+        for title in ["一", "二", "前の利用者"] { try boxes.add(makeBox(title: title), photo: nil) }
+        var codes: [String: String] = [:]
+        for box in boxes.boxes { codes[box.title] = try await boxes.send(box) }
+        func isSent(_ title: String) -> Bool { boxes.boxes.first { $0.title == title }?.shareCode != nil }
+        service.sentCodes = [codes["一"]!, codes["二"]!]
+        service.failsAfter = 1
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        await #expect(throws: DeliveryError.offline) { try await account.delete(confirmedBy: token, boxes: boxes) }
+        #expect(!isSent("一") && isSent("二") && !service.isDeleted)
+        service.failsAfter = .max
+        try await account.delete(confirmedBy: token, boxes: boxes)
+        #expect(!isSent("二") && isSent("前の利用者") && service.isDeleted)
+    }
+
+    /// 送っている途中の箱があると、消したあとに届いて残ってしまう
+    @Test func waitsForSendingBeforeDeleting() async throws {
+        let (account, friends, service) = make()
+        let delivery = FakeDelivery(), boxes = StoreFixture().makeStore(delivery: delivery)
+        try boxes.add(makeBox(), photo: nil)
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        delivery.isStalled = true
+        let sending = Task { try await boxes.send(boxes.boxes[0]) }
+        while delivery.sendCount == 0 { await Task.yield() }
+        await #expect(throws: DeliveryError.sending) { try await account.delete(confirmedBy: token, boxes: boxes) }
+        #expect(!service.isDeleted && friends.profile != nil)
+        delivery.isStalled = false
+        _ = try await sending.value
+    }
+
+    /// 送る途中で「+」が空白に化けて、照合に失敗するのを防ぐ
+    @Test func nonceSurvivesFormEncoding() {
+        let nonces = (0..<200).map { _ in SignInFlow.makeNonce() }
+        #expect(nonces.allSatisfy { $0.count == 64 && $0.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } })
+        #expect(Set(nonces).count == 200)
+    }
+
     /// 送った箱はサーバーから先に消す。端末の箱は残り、送る前の状態に戻る
     @Test func deletingAlsoRemovesSentBoxes() async throws {
         let (account, friends, service) = make()
         let boxes = StoreFixture().makeStore(delivery: FakeDelivery())
         try boxes.add(makeBox(), photo: nil)
-        _ = try await boxes.send(boxes.boxes[0])
+        service.sentCodes = [try await boxes.send(boxes.boxes[0])]
         try await friends.join(name: "あおい")
         try await account.signIn(token)
         service.friends.isOffline = true

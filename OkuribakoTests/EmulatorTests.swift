@@ -140,13 +140,16 @@ struct EmulatorTests {
         try await a.block(other)
         #expect(try await a.requests().isEmpty)
         #expect(try await a.friends().isEmpty)
+        #expect(try await a.blocked().map(\.id) == [other.id])
         await #expect(throws: FriendError.refused) { try await b.request(me, myName: "みなみ") }
 
         let first = try await a.sendNew(makeBox(), content: BoxContent(message: "1", memories: [Data([1])]))
         let second = try await a.sendNew(makeBox(), content: BoxContent(message: "2"))
         let kept = try await b.sendNew(makeBox(), content: BoxContent(message: "3"))
         try await a.report(.box(code: kept), reason: .inappropriate)
-        try await account.deleteSentBoxes()
+        var deleted: Set<String> = []
+        try await account.deleteSentBoxes { deleted.insert($0) }
+        #expect(deleted == [first, second])
         for code in [first, second] { await #expect(throws: DeliveryError.notFound) { try await b.receive(code: code) } }
         _ = try await a.receive(code: kept)
     }

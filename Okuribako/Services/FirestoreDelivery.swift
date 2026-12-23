@@ -85,7 +85,7 @@ final class FirestoreDelivery: BoxDelivery {
     }
 
     /// いまの利用者が送った箱をすべて消す。端末に控えの無い箱も、サーバーに聞いて探す
-    func deleteSentBoxes() async throws {
+    func deleteSentBoxes(_ onDelete: (String) throws -> Void) async throws {
         let codes = try await run { [self] in
             let owner = try await signIn()
             return try await firestore.collection("boxes").whereField("ownerUid", isEqualTo: owner)
@@ -93,6 +93,7 @@ final class FirestoreDelivery: BoxDelivery {
         }
         for code in codes {
             do { try await delete(code: code) } catch DeliveryError.notFound {}
+            try onDelete(code)
         }
     }
 

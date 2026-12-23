@@ -13,6 +13,7 @@ struct AddFriendForm: View {
     /// nil なら、まだ探していない
     @State private var results: [FoundUser]?
     @State private var runner = ActionRunner()
+    @State private var unblocking: FoundUser?
 
     init(code: String = "", onAdded: @escaping () -> Void) {
         _input = State(initialValue: code)
@@ -44,6 +45,12 @@ struct AddFriendForm: View {
         .navigationTitle("フレンドを追加")
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert(runner)
+        .alert("ブロックを解除しますか？", isPresented: Binding(presenting: $unblocking), presenting: unblocking) { user in
+            Button("キャンセル", role: .cancel) {}
+            Button("解除して申請") { runner.run { try await request(user) } }
+        } message: { user in
+            Text("\(user.name)さんにフレンド申請を送ります。相手からも、また申請や箱が届くようになります。")
+        }
         .preferredColorScheme(.light)
     }
 
@@ -119,12 +126,16 @@ struct AddFriendForm: View {
                 Text("フレンド").foregroundStyle(.secondary)
             } else if friends.sentRequests.contains(where: { $0.id == user.id }) {
                 Text("申請中").foregroundStyle(.secondary)
+            } else if friends.isBlocked(user.id) {
+                Button("ブロック中") { unblocking = user }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("\(user.name)さんのブロックを解除")
             } else {
                 Button("申請") { runner.run { try await request(user) } }
                     .buttonStyle(.borderedProminent)
                     .accessibilityLabel("\(user.name)さんに申請")
             }
-            PersonMenu(person: Friend(id: user.id, name: user.name), runner: runner) { results?.removeAll { $0.id == user.id } }
+            if !friends.isBlocked(user.id) { PersonMenu(person: Friend(id: user.id, name: user.name), runner: runner) }
         }
     }
 

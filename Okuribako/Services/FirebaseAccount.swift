@@ -72,7 +72,7 @@ final class FirebaseAccount: AccountService {
         }
     }
 
-    func deleteSentBoxes() async throws { try await delivery.deleteSentBoxes() }
+    func deleteSentBoxes(_ onDelete: (String) throws -> Void) async throws { try await delivery.deleteSentBoxes(onDelete) }
 
     func deleteUser() async throws {
         let isGoogle = provider == .google, code = appleCode

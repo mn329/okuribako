@@ -72,9 +72,10 @@ final class AccountStore {
     func delete(confirmedBy token: SignInToken, boxes: BoxStore) async throws {
         let service = try available()
         try await service.confirm(token)
+        // 途中の箱は、消し終えたあとに届いて残ってしまう
+        guard !boxes.isSendingAny else { throw DeliveryError.sending }
         // 利用者を消すと、送った箱を消せる人がいなくなる
-        try await service.deleteSentBoxes()
-        try boxes.forgetSent()
+        try await service.deleteSentBoxes { try boxes.forgetSent($0) }
         // 登録が端末に無いまま消すと、サーバーに残って、だれも消せなくなる
         if friends.profile == nil { try await friends.restore() }
         try await friends.leave()

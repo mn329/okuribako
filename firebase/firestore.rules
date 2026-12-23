@@ -35,7 +35,8 @@ service cloud.firestore {
     // 通報。書けるだけで、読むのは運営（管理画面）だけ。箱はログインしていない人にも届くので、匿名でも書ける
     match /reports/{id} {
       allow create, update: if request.auth != null
-        && request.resource.data.keys().hasOnly(['reporterUid', 'kind', 'target', 'reason', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['reporterUid', 'kind', 'target', 'reason', 'createdAt', 'owner'])
+        && (!('owner' in request.resource.data) || (request.resource.data.owner is string && request.resource.data.owner.size() <= 128))
         && request.resource.data.reporterUid == request.auth.uid
         && request.resource.data.kind in ['person', 'box']
         && request.resource.data.target is string && request.resource.data.target.size() <= 128

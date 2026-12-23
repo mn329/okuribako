@@ -22,6 +22,7 @@ final class FriendStore {
     /// 届いた申請と、承認を待っている申請
     private(set) var requests: [Friend] = []
     private(set) var sentRequests: [Friend] = []
+    private var blockedIDs: Set<String> = []
     /// 自分の写真とひとこと
     var myCard: ProfileCard { savedCards.mine }
     /// 会った人の写真とひとこと。端末に残すのは、フレンドの分だけ
@@ -165,6 +166,7 @@ final class FriendStore {
         isDeviceRegistered = false
         requests = []
         sentRequests = []
+        blockedIDs = []
     }
 
     @discardableResult
@@ -180,11 +182,15 @@ final class FriendStore {
 
     func remove(_ friend: Friend) async throws {
         try await available().remove(friend)
+        blockedIDs.insert(friend.id)
         try setFriends(friends.filter { $0.id != friend.id })
     }
 
+    func isBlocked(_ id: String) -> Bool { blockedIDs.contains(id) }
+
     func block(_ person: Friend) async throws {
         try await available().block(person)
+        blockedIDs.insert(person.id)
         requests.removeAll { $0.id == person.id }
         sentRequests.removeAll { $0.id == person.id }
         try setFriends(friends.filter { $0.id != person.id })
@@ -214,6 +220,9 @@ final class FriendStore {
             if ids.contains(request.id) { try? await service.cancelRequest(to: request) } else { outgoing.append(request) }
         }
         try stillSignedIn(as: code)
+        let blocked = Set(try await service.blocked().map(\.id))
+        try stillSignedIn(as: code)
+        blockedIDs = blocked
         requests = incoming
         sentRequests = outgoing
     }
