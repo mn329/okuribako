@@ -123,7 +123,7 @@ final class AccountFlowTests: XCTestCase {
         sleep(1)
         shoot("add-friend-profile")
         XCTAssertLessThan(app.navigationBars["プロフィール設定"].frame.minY, app.frame.height / 4, "入力欄が見えるように、全体に広がる")
-        type("Aoi", into: "名前（ニックネーム）")
+        type("Sora", into: "名前（ニックネーム）")
         tap("保存する")
         XCTAssertTrue(app.textFields["探すユーザーID"].waitForExistence(timeout: 20), "そのまま探せる")
         XCTAssertTrue(app.navigationBars["フレンドを追加"].exists)
@@ -182,7 +182,7 @@ final class AccountFlowTests: XCTestCase {
         tap("プロフィール設定へ")
         tap("Googleで続ける")
         type("aoi\(tag)", into: "ユーザーID")
-        type("Aoi", into: "名前（ニックネーム）")
+        type("Sora", into: "名前（ニックネーム）")
         tap("保存する")
         XCTAssertTrue(app.navigationBars["フレンド"].waitForExistence(timeout: 20))
         tap("フレンドを追加")
@@ -203,10 +203,10 @@ final class AccountFlowTests: XCTestCase {
         tap("切り替える", timeout: 20)
         XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 30))
         tap("フレンド")
-        XCTAssertTrue(app.buttons["Aoiさんを承認"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Soraさんを承認"].waitForExistence(timeout: 20))
         shoot("request")
-        tap("Aoiさんを承認")
-        let friend = app.descendants(matching: .any)["friend-Aoi"].firstMatch
+        tap("Soraさんを承認")
+        let friend = app.descendants(matching: .any)["friend-Sora"].firstMatch
         XCTAssertTrue(friend.waitForExistence(timeout: 20))
         shoot("friends")
 
@@ -216,10 +216,10 @@ final class AccountFlowTests: XCTestCase {
         sleep(1)
         shoot("friend-detail")
         tap("箱を作って贈る")
-        XCTAssertTrue(app.navigationBars["Aoiさんへの箱"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Soraさんへの箱"].waitForExistence(timeout: 5))
         tap("クリスマス")
         app.buttons["保存"].tap()
-        let deliver = app.buttons["deliver-Aoi"]
+        let deliver = app.buttons["deliver-Sora"]
         XCTAssertTrue(deliver.waitForExistence(timeout: 10), "保存したら、そのまま届けられる")
         deliver.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '届けました'")).firstMatch.waitForExistence(timeout: 30))

@@ -60,7 +60,7 @@ final class FriendFlowTests: XCTestCase {
 
     func testStep2SenderAddsAndDelivers() throws {
         try launch(as: .sender, isFirst: true)
-        join(as: "Aoi")
+        join(as: "Sora")
         let code = try String(contentsOfFile: XCTUnwrap(environment["CODE_FILE"]), encoding: .utf8)
         app.buttons["フレンドを追加"].firstMatch.tap()
         let field = app.textFields["相手のフレンドコード"]
@@ -98,8 +98,9 @@ final class FriendFlowTests: XCTestCase {
         if allow.waitForExistence(timeout: 10) { allow.tap() }
         // 閉じているあいだに届いて、通知が出る。押すと、その箱が目の前にある
         XCUIDevice.shared.press(.home)
-        let gift = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Aoiさんからプレゼントが届きました'")).firstMatch
+        let gift = springboard.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Soraさんからプレゼントが届きました'")).firstMatch
         XCTAssertTrue(gift.waitForExistence(timeout: 30))
+        sleep(1) // バナーが下りきってから撮る
         shoot("notification")
         gift.tap()
         let card = app.descendants(matching: .any)["box-メリークリスマス"]
@@ -107,7 +108,7 @@ final class FriendFlowTests: XCTestCase {
         sleep(1)
         shoot("friend-4-received")
         app.buttons["フレンド"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["friend-Aoi"].firstMatch.waitForExistence(timeout: 10), "追加された側の一覧にも載る")
+        XCTAssertTrue(app.descendants(matching: .any)["friend-Sora"].firstMatch.waitForExistence(timeout: 10), "追加された側の一覧にも載る")
         deleteAccount()
     }
 

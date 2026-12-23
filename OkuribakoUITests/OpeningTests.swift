@@ -82,6 +82,61 @@ final class OpeningTests: XCTestCase {
         shoot("memories-3-viewer")
     }
 
+    /// 記事に載せる、写真入りの箱。先に写真を 6 枚、思い出 5 枚を逆順に、メインを最後に入れておく
+    func testArticlePhotos() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["ARTICLE_PHOTOS"] != nil, "記事の撮影のときだけ")
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["OKURIBAKO_TEST_STORE"] = "uitest-\(UUID().uuidString)"
+        app.launch()
+        app.buttons["箱を作る"].firstMatch.tap()
+        // テンプレートのクリスマスは 25 日まで開かないので、今日開ける箱に同じ文面を入れる
+        let title = app.textFields["タイトル"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("メリークリスマス")
+        let message = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == 'メッセージ'")).firstMatch
+        message.tap()
+        message.typeText("今年も一緒に過ごしてくれてありがとう。来年もよろしくね。")
+        app.buttons["入力を終える"].tap()
+        let photos = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'"))
+        let mainPicker = app.descendants(matching: .any)["photo-picker"].firstMatch
+        if !mainPicker.isHittable { app.swipeUp(velocity: .slow) }
+        mainPicker.tap()
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("article-photo-picker")
+        photos.element(boundBy: 5).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["メインの写真を外す"].waitForExistence(timeout: 20))
+        app.descendants(matching: .any)["memory-picker"].firstMatch.tap()
+        XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 20))
+        for index in (0...4).reversed() { photos.element(boundBy: index).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'追加', '完了', 'Add', 'Done'}")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["思い出の写真 5を外す"].waitForExistence(timeout: 30))
+        sleep(1)
+        shoot("article-photo-form")
+        for name in ["便箋 夜空", "演出 雪"] {
+            let choice = app.buttons[name]
+            for _ in 0..<5 where !(choice.exists && choice.isHittable) { app.swipeUp(velocity: .slow) }
+            choice.tap()
+        }
+        app.buttons["保存"].tap()
+
+        let card = app.descendants(matching: .any)["box-メリークリスマス"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        sleep(1)
+        card.tap()
+        XCTAssertTrue(app.staticTexts["長押しで開ける"].waitForExistence(timeout: 10))
+        app.descendants(matching: .any)["gift-box"].press(forDuration: 1.5)
+        XCTAssertTrue(app.buttons["思い出の写真 1"].waitForExistence(timeout: 20))
+        sleep(4)
+        shoot("article-photo-letter")
+        app.buttons["カードを保存"].tap()
+        XCTAssertTrue(app.images["保存する画像"].waitForExistence(timeout: 10))
+        sleep(1)
+        shoot("article-photo-save")
+    }
+
     /// 記事と README に載せる画面
     func testArticleScreenshots() {
         let app = XCUIApplication()
