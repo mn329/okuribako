@@ -32,7 +32,8 @@ struct FriendDetailView: View {
             Section {
                 Button("フレンドから外す", role: .destructive) { isRemoving = true }.disabled(runner.isWorking)
             }
-            .confirmationDialog("\(friend.name)さんを外しますか？", isPresented: $isRemoving, titleVisibility: .visible) {
+            .alert("\(friend.name)さんを外しますか？", isPresented: $isRemoving) {
+                Button("キャンセル", role: .cancel) {}
                 Button("外す", role: .destructive) {
                     runner.run {
                         try await friends.remove(friend)
@@ -40,7 +41,7 @@ struct FriendDetailView: View {
                     }
                 }
             } message: {
-                Text("この相手からは、フレンドとして箱が届かなくなります。相手のほうから追加し直すこともできません。")
+                Text("この相手から箱が届かなくなり、相手からは追加し直せません。")
             }
         }
         .navigationTitle(friend.name)

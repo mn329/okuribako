@@ -62,6 +62,27 @@ struct LetterImageTests {
         #expect(images[0] != images[1])
     }
 
+    /// ストーリーズは、手紙の長さや写真の枚数によらず、全画面の縦長になる
+    @Test(arguments: [0, 1, 40], [0, 2, 6])
+    func storiesFillTheScreen(lines: Int, count: Int) throws {
+        let image = try LetterImage.render(
+            box: box(message: String(repeating: "笑顔いっぱいの一年になりますように。\n", count: lines)),
+            photo: count > 0 ? photo(.red) : nil, memories: Array(repeating: photo(.blue), count: count), format: .story
+        )
+        #expect(image.cgImage?.width == 1080 && image.cgImage?.height == 1920)
+        // 上下は Instagram の表示と重なるので、カードを置かない
+        for y in [0.02, 0.10, 0.87, 0.98] {
+            let desk = try pixel(of: image, x: 0.5, y: y)
+            #expect(desk.red < 60 && desk.blue < 100 || desk.red > 200 && desk.green > 200, "背景か雪だけ（y=\(y)）")
+        }
+    }
+
+    /// 前に作った別の形の画像を、上書きしない
+    @Test func eachFormatHasItsOwnFile() throws {
+        let image = try LetterImage.render(box: box(message: "本文"), photo: nil, memories: [], format: .story)
+        #expect(try LetterImage.file(for: image, format: .story) != LetterImage.file(for: image, format: .card))
+    }
+
     /// ほかのアプリに渡すファイルは、開き直しても同じ大きさの画像
     @Test func makesAFileToShare() throws {
         let image = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [])

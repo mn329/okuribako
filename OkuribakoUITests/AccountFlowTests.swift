@@ -66,9 +66,71 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["スキップ"].exists)
         // 設定から見直せる
         tap("設定")
-        tap("チュートリアルを見る")
+        tap("使い方を見る")
         tap("スキップ")
         XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 5))
+    }
+
+    /// ログインしなくても箱は作って送れる。フレンドだけは、ログインを求める
+    func testOnlyFriendsNeedAnAccount() {
+        launch(store: "uitest-\(UUID().uuidString)")
+        tap("フレンド")
+        XCTAssertTrue(app.staticTexts["プロフィールを設定してください"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Googleで続ける"].exists)
+        XCTAssertFalse(app.buttons["フレンドを追加"].exists)
+        sleep(1)
+        shoot("friends-signed-out")
+        // 案内から、設定の中のプロフィール設定に進む
+        tap("プロフィール設定へ")
+        XCTAssertTrue(app.navigationBars["プロフィール設定"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Appleで続ける"].exists && app.buttons["Googleで続ける"].exists)
+        sleep(1)
+        shoot("profile-signed-out")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["ログインして名前とIDを決める"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ログアウト"].exists)
+        sleep(1)
+        shoot("settings-signed-out")
+
+        app.tabBars.buttons["つくった"].tap()
+        app.buttons.matching(NSPredicate(format: "label == '箱を作る'")).firstMatch.tap()
+        tap("クリスマス")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.buttons["送る"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["送る"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["コードで送る"].waitForExistence(timeout: 5))
+        tap("フレンドを追加")
+        XCTAssertTrue(app.staticTexts["プロフィールを設定してください"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("add-friend-signed-out")
+    }
+
+    /// エミュレータが要る。送る画面から進んでも、ログイン → プロフィール → 相手を探す、の順に進んで、送る画面に戻れる
+    func testAddingAFriendFromTheSendScreen() throws {
+        guard environment["EMULATOR"] != nil else { throw XCTSkip("エミュレータを使うときだけ実行する") }
+        launch(store: "uitest-\(UUID().uuidString)", account: "s\(Int.random(in: 10_000...99_999))")
+        tap("つくった")
+        app.buttons.matching(NSPredicate(format: "label == '箱を作る'")).firstMatch.tap()
+        tap("クリスマス")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(app.buttons["送る"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["送る"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["コードで送る"].waitForExistence(timeout: 5))
+        tap("フレンドを追加")
+        tap("プロフィール設定へ")
+        tap("Googleで続ける")
+        XCTAssertTrue(app.textFields["名前（ニックネーム）"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("add-friend-profile")
+        XCTAssertLessThan(app.navigationBars["プロフィール設定"].frame.minY, app.frame.height / 4, "入力欄が見えるように、全体に広がる")
+        type("Aoi", into: "名前（ニックネーム）")
+        tap("保存する")
+        XCTAssertTrue(app.textFields["探すユーザーID"].waitForExistence(timeout: 20), "そのまま探せる")
+        XCTAssertTrue(app.navigationBars["フレンドを追加"].exists)
+        sleep(1)
+        shoot("add-friend")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["コードで送る"].waitForExistence(timeout: 5))
     }
 
     /// エミュレータが要る。1 台で、2 人が順に使う
@@ -82,19 +144,31 @@ final class AccountFlowTests: XCTestCase {
         tap("Googleで続ける")
         type("Minami", into: "名前（ニックネーム）")
         type("旅とコーヒーが好きです", into: "ひとこと")
-        type("minami\(tag)", into: "ユーザーID")
+        type("mi.nami\(tag)", into: "ユーザーID")
         sleep(1)
         shoot("profile")
         tap("始める")
         XCTAssertTrue(app.descendants(matching: .any)["box-サンプルの箱"].waitForExistence(timeout: 20))
         tap("設定")
         XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["@minami\(tag)"].exists)
+        XCTAssertTrue(app.staticTexts["@mi.nami\(tag)"].exists)
         shoot("settings")
+        // 確認は中央に出て、やめられる
+        tap("ログアウト")
+        XCTAssertTrue(app.alerts["ログアウトしますか？"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("sign-out")
+        app.alerts.buttons["キャンセル"].tap()
+        tap("アカウントを削除")
+        XCTAssertTrue(app.alerts["アカウントを削除しますか？"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("delete-account")
+        app.alerts.buttons["キャンセル"].tap()
+        XCTAssertTrue(app.staticTexts["Googleでログイン中"].exists)
 
         // 編集して、右上から保存する
-        app.staticTexts["@minami\(tag)"].firstMatch.tap()
-        let save = app.navigationBars["プロフィール"].buttons["保存する"]
+        app.staticTexts["@mi.nami\(tag)"].firstMatch.tap()
+        let save = app.navigationBars["プロフィール設定"].buttons["保存する"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertFalse(save.isEnabled, "変えるまでは押せない")
         type("と旅", into: "ひとこと")
@@ -105,22 +179,28 @@ final class AccountFlowTests: XCTestCase {
 
         launch(store: aoi, account: "a\(tag)")
         tap("フレンド")
+        tap("プロフィール設定へ")
         tap("Googleで続ける")
         type("aoi\(tag)", into: "ユーザーID")
         type("Aoi", into: "名前（ニックネーム）")
-        tap("登録する")
-        XCTAssertTrue(app.buttons["友だちを招待"].waitForExistence(timeout: 20))
+        tap("保存する")
+        XCTAssertTrue(app.navigationBars["フレンド"].waitForExistence(timeout: 20))
         tap("フレンドを追加")
-        type("nami\(tag)", into: "探すユーザーID")
+        type("i.nami\(tag)", into: "探すユーザーID")
         tap("Minamiさんに申請", timeout: 20)
         XCTAssertTrue(app.staticTexts["申請中"].waitForExistence(timeout: 20))
         shoot("search")
+        tap("自分のQRコードを見せる")
+        XCTAssertTrue(app.images["フレンドになるための QR コード"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("my-code")
 
         // 起動し直すとログインが消えるので、もう使われているアカウントとして入り直す
         launch(store: minami, account: "m\(tag)")
         tap("設定")
+        app.staticTexts["ログインして名前とIDを決める"].firstMatch.tap()
         tap("Googleで続ける")
-        tap("このアカウントに切り替える", timeout: 20)
+        tap("切り替える", timeout: 20)
         XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 30))
         tap("フレンド")
         XCTAssertTrue(app.buttons["Aoiさんを承認"].waitForExistence(timeout: 20))
@@ -149,9 +229,11 @@ final class AccountFlowTests: XCTestCase {
 
         tap("設定")
         tap("アカウントを削除")
-        tap("本人確認をして削除")
-        XCTAssertTrue(app.buttons["Googleで続ける"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'プロフィールを作る'")).firstMatch.waitForExistence(timeout: 5))
+        tap("削除する")
+        XCTAssertTrue(app.staticTexts["ログインして名前とIDを決める"].waitForExistence(timeout: 30))
+        XCTAssertFalse(app.staticTexts["@mi.nami\(tag)"].exists)
+        tap("フレンド")
+        XCTAssertTrue(app.staticTexts["プロフィールを設定してください"].waitForExistence(timeout: 5))
     }
 
     private func shoot(_ name: String) {

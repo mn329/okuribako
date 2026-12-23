@@ -7,6 +7,7 @@ struct SendBoxView: View {
 
     @Environment(BoxStore.self) private var store
     @Environment(FriendStore.self) private var friends
+    @Environment(AccountStore.self) private var account
     @Environment(\.dismiss) private var dismiss
     @State private var code: String?
     @State private var file: BoxFileTransfer?
@@ -14,13 +15,14 @@ struct SendBoxView: View {
     /// 届けている途中のフレンド
     @State private var delivering: Friend.ID?
     @State private var errorMessage: String?
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         NavigationStack {
             Form {
                 if friends.isAvailable { friendSection }
-                if store.canDeliverByCode { codeSection }
-                fileSection
+                // ファイルは、Firebase を設定していないビルドでの代わり。中身が開ける日より前に見えてしまう
+                if store.canDeliverByCode { codeSection } else { fileSection }
             }
             .navigationTitle("「\(box.title)」を送る")
             .navigationBarTitleDisplayMode(.inline)
@@ -32,10 +34,12 @@ struct SendBoxView: View {
             }
         }
         .preferredColorScheme(.light)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .task {
             code = box.shareCode
-            do { file = BoxFileTransfer(title: box.title, data: try store.exportFile(box)) } catch { errorMessage = userMessage(for: error) }
+            if !store.canDeliverByCode {
+                do { file = BoxFileTransfer(title: box.title, data: try store.exportFile(box)) } catch { errorMessage = userMessage(for: error) }
+            }
             // 送っている途中で閉じて、開き直したとき
             if store.isSending(box) { await send() }
             try? await friends.refresh()
@@ -49,7 +53,8 @@ struct SendBoxView: View {
     private var delivered: [Friend.ID] { store.boxes.first { $0.id == box.id }?.deliveredTo ?? [] }
 
     private var candidates: [Friend] {
-        friends.friends.filter { $0.id == recipient?.id } + friends.friends.filter { $0.id != recipient?.id }
+        guard account.profile != nil else { return [] }
+        return friends.friends.filter { $0.id == recipient?.id } + friends.friends.filter { $0.id != recipient?.id }
     }
 
     private var friendSection: some View {
@@ -72,13 +77,16 @@ struct SendBoxView: View {
                 .disabled(isDelivered || delivering != nil || isSending)
                 .accessibilityIdentifier("deliver-\(friend.name)")
             }
-            NavigationLink { AddFriendView() } label: {
+            NavigationLink {
+                // 半分の高さだと、入力欄が隠れる
+                AddFriendView().onAppear { detent = .large }
+            } label: {
                 Label("フレンドを追加", systemImage: "person.badge.plus")
             }
         } header: {
             Text("フレンド")
         } footer: {
-            Text("相手の「とどいた」に並びます。相手のアプリが閉じていると、通知が遅れることがあります。")
+            Text("相手に通知が届きます。")
         }
     }
 
@@ -107,7 +115,7 @@ struct SendBoxView: View {
         } header: {
             Text("コード")
         } footer: {
-            Text("メッセージと写真がサーバー（Firebase）に保存されます。中身は、開ける日まで相手に渡されません。")
+            Text("中身は、開ける日まで相手に見えません。")
         }
     }
 
@@ -121,7 +129,7 @@ struct SendBoxView: View {
         } header: {
             Text("ファイル")
         } footer: {
-            Text("AirDrop などで送れます。ファイルには中身が含まれます。開ける日より前に見られる可能性があります。")
+            Text("開ける日より前に、中身を見られる可能性があります。")
         }
     }
 

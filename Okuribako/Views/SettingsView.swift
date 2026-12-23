@@ -1,4 +1,3 @@
-import AuthenticationServices
 import SwiftUI
 import UserNotifications
 
@@ -14,7 +13,7 @@ private struct NotificationSection: View {
         } header: {
             Text("通知")
         } footer: {
-            Text("アプリを閉じていても、フレンドからの箱と、フレンド申請をお知らせします。")
+            Text("フレンドからの箱と、フレンド申請をお知らせします。")
         }
         .task(id: scenePhase) { status = await GiftNotifier.status() }
     }
@@ -29,61 +28,30 @@ private struct NotificationSection: View {
     }
 }
 
-/// プロフィール・アカウント・通知と、チュートリアルの見直し
+/// 自分のこと（プロフィールとアカウント）・通知と、使い方の見直し
 struct SettingsView: View {
-    @Environment(\.authorizationController) private var authorizationController
-    @Environment(FriendStore.self) private var friends
+    @Binding var path: [SettingsPage]
+    var onProfileSet: () -> Void
+
     @Environment(AccountStore.self) private var account
     @State private var runner = ActionRunner()
-    @State private var isDeleting = false
     @State private var isShowingTutorial = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
-                if account.isAvailable {
-                    Section("プロフィール") {
-                        NavigationLink { ProfileEditView() } label: {
-                            if let profile = friends.profile {
-                                PersonRow(name: profile.name, card: friends.myCard, detail: profile.handle.map { "@\($0)" })
-                            } else {
-                                Label("プロフィールを作る", systemImage: "person.crop.circle.badge.plus")
-                            }
-                        }
-                    }
-                    AccountSection(runner: runner)
-                }
-                if account.isAvailable { NotificationSection() }
-                Section { Button("チュートリアルを見る", systemImage: "questionmark.circle") { isShowingTutorial = true } }
-                if account.isSignedIn { deleteSection }
+                if account.isAvailable { Section { ProfileCardRow() } }
+                if account.isSignedIn { NotificationSection() }
+                Section { Button("使い方を見る") { isShowingTutorial = true }.foregroundStyle(.primary) }
+                if account.isSignedIn { AccountSection(runner: runner) }
             }
             .navigationTitle("設定")
             .navigationBarTitleDisplayMode(.inline)
             .warmForm()
             .errorAlert(runner)
+            .navigationDestination(for: SettingsPage.self) { _ in ProfileEditView(onFinished: onProfileSet) }
         }
         .preferredColorScheme(.light)
         .fullScreenCover(isPresented: $isShowingTutorial) { TutorialView { isShowingTutorial = false } }
-    }
-
-    private var deleteSection: some View {
-        Section {
-            Button("アカウントを削除", role: .destructive) { isDeleting = true }.disabled(runner.isWorking)
-        }
-        .confirmationDialog("アカウントを削除しますか？", isPresented: $isDeleting, titleVisibility: .visible) {
-            Button("本人確認をして削除", role: .destructive) { delete() }
-        } message: {
-            Text("プロフィール、ユーザーID、フレンド、ログイン情報をサーバーから消します。元に戻せません。\n送った箱はサーバーに残り、あとから消せなくなります。消したい箱は、先に一覧から削除してください。")
-        }
-    }
-
-    private func delete() {
-        runner.run {
-            guard
-                let provider = account.provider,
-                let token = try await SignInFlow.token(for: provider, apple: authorizationController)
-            else { return }
-            try await account.delete(confirmedBy: token)
-        }
     }
 }

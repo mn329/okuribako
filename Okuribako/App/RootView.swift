@@ -38,6 +38,9 @@ struct RootView: View {
     @State private var newBoxID: Box.ID?
     /// リンクで届いた、相手のフレンドコード
     @State private var invitation: String?
+    @State private var settingsPath: [SettingsPage] = []
+    /// フレンドの画面から案内した。プロフィールを決めたら、そこへ戻す
+    @State private var returnsToFriends = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -49,11 +52,15 @@ struct RootView: View {
             }
             if friends.isAvailable {
                 Tab("フレンド", systemImage: "person.2.fill", value: .friends) {
-                    FriendsView(invitation: $invitation) { sheet = .create(for: $0) }
+                    FriendsView(invitation: $invitation, onGift: { sheet = .create(for: $0) }, onSetUpProfile: setUpProfile)
                 }
                 .badge(friends.requests.count)
             }
-            Tab("設定", systemImage: "gearshape.fill", value: .settings) { SettingsView() }
+            Tab("設定", systemImage: "gearshape.fill", value: .settings) {
+                SettingsView(path: $settingsPath) {
+                    if returnsToFriends { tab = .friends }
+                }
+            }
         }
         .tint(.brand)
         .accessibilityHidden(isOnboarding)
@@ -83,6 +90,7 @@ struct RootView: View {
             }
         }
         .onOpenURL(perform: open)
+        .onChange(of: settingsPath) { _, path in if path.isEmpty { returnsToFriends = false } }
         .onChange(of: store.boxes.map(\.id)) { old, new in
             guard let added = new.last, !old.contains(added) else { return }
             newBoxID = added
@@ -126,6 +134,12 @@ struct RootView: View {
 
     private func carousel(_ origin: BoxOrigin) -> some View {
         BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create(for: nil) }, onReceive: { sheet = .receive })
+    }
+
+    private func setUpProfile() {
+        returnsToFriends = true
+        settingsPath = [.profile]
+        tab = .settings
     }
 
     private func sendGift() {

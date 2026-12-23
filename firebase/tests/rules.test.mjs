@@ -280,7 +280,8 @@ test("ユーザー ID は早い者勝ちで、ログインした人だけが取�
   await assertFails(deleteDoc(handleRef(other)));
   await assertSucceeds(getDoc(handleRef(guest)));
   await assertFails(getDocs(collection(other, "handles")));
-  for (const bad of ["abc", "Minami", "1minami", "mi-nami", "a".repeat(16)]) await assertFails(setDoc(handleRef(me, bad), owned("receiver")));
+  for (const good of ["mina.mi_12", "a.b.c", "a".repeat(15)]) await assertSucceeds(setDoc(handleRef(me, good), owned("receiver")));
+  for (const bad of ["abc", "Minami", "1minami", "mi-nami", "a".repeat(16), "minami.", "mina..mi", "a.b", ".minami"]) await assertFails(setDoc(handleRef(me, bad), owned("receiver")));
   await assertSucceeds(updateDoc(handleRef(me), { name: "みなちゃん" }));
   await assertSucceeds(deleteDoc(handleRef(me)));
 });
@@ -357,6 +358,26 @@ test("匿名から始めてログインした人も、ログイン済みとし�
   await assertSucceeds(deleteDoc(directoryRef(linked)));
   await assertSucceeds(setDoc(handleRef(linked), owned("receiver")));
   await assertFails(setDoc(handleRef(guest, "guest_1"), owned("guest")));
+});
+
+test("匿名のままではフレンドの登録も追加もできない。前に登録した分は、読めて消せる", async () => {
+  const guest = login("sender", "anonymous"), person = { name: "おくり", code: "K7QM3XPA" };
+  const mine = { ownerUid: "sender", name: "おくり" };
+  await publish();
+  await assertFails(setDoc(codeRef(guest, "K7QM3XPA"), mine));
+  await assertFails(setDoc(personRef(guest, "sender"), person));
+  await assertFails(setDoc(friendRef(guest, "sender", "receiver"), entry("うけとり")));
+  await assertFails(setDoc(friendRef(guest, "receiver", "sender"), entry("おくり")));
+  // 前の版で、ログインせずに登録した人
+  await setDoc(codeRef(sender, "K7QM3XPA"), mine);
+  await setDoc(personRef(sender, "sender"), person);
+  await befriend();
+  await assertSucceeds(getDoc(personRef(guest, "sender")));
+  await assertSucceeds(getDocs(collection(guest, "people", "sender", "friends")));
+  await assertSucceeds(getDocs(collection(guest, "people", "sender", "inbox")));
+  for (const ref of [friendRef(guest, "receiver", "sender"), friendRef(guest, "sender", "receiver"), personRef(guest, "sender"), codeRef(guest, "K7QM3XPA")]) {
+    await assertSucceeds(deleteDoc(ref));
+  }
 });
 
 test("プロフィールの写真とひとことは、本人だけが書けて、一覧では集められない", async () => {

@@ -96,7 +96,7 @@ struct TutorialView: View {
 
     private var message: String {
         switch page {
-        case .create: "メッセージと写真を入れて、開ける日を決めます。\nできた箱は、フレンドやコードで届けられます。"
+        case .create: "メッセージと写真を入れて、\n開ける日を決めます。"
         case .wait: "開ける日が来るまで、中身は見られません。\n楽しみに待ちましょう。"
         case .open: isOpened ? "大切な日に、手紙と思い出が届きます。" : "箱を長押ししてみてください。"
         }
@@ -145,13 +145,13 @@ private struct AccountSetupView: View {
                 .font(.system(.title, design: .serif, weight: .bold))
                 .padding(.top, 28)
                 .accessibilityAddTraits(.isHeader)
-            Text("友だちに見つけてもらえて、\n選ぶだけで箱を届けられます。\n機種変更しても、フレンドが残ります。")
+            Text("フレンドを選ぶだけで、箱を届けられます。")
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
                 .padding(.top, 12)
             Spacer()
-            SignInButtons(runner: runner, isLarge: true) {
+            SignInButtons(runner: runner) {
                 // 前の登録が戻ったら、決めることは無い
                 if friends.profile != nil { onFinish() } else { withAnimation { isEditing = true } }
             }
@@ -166,7 +166,7 @@ private struct AccountSetupView: View {
 
     private var profile: some View {
         NavigationStack {
-            ProfileEditor(runner: runner, saveLabel: "始める", onSaved: onFinish) {} footer: {}
+            ProfileEditor(runner: runner, saveLabel: "始める", onSaved: onFinish)
                 .navigationTitle("プロフィール")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

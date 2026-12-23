@@ -76,7 +76,10 @@ struct EmulatorTests {
     }
 
     @Test func friendsExchangeBoxesUntilRemoved() async throws {
-        let a = Self.sender, b = Self.receiver
+        let tag = "\(UInt32.random(in: 100_000...999_999))"
+        let a = FirebaseBootstrap.emulator(name: "fa-\(tag)"), b = FirebaseBootstrap.emulator(name: "fb-\(tag)")
+        try await FirebaseAccount(a).link(google("fa\(tag)"))
+        try await FirebaseAccount(b).link(google("fb\(tag)"))
         let codeA = ShareCode.generate(), codeB = ShareCode.generate()
         try await a.publish(Profile(name: "あおい", code: codeA))
         try await b.publish(Profile(name: "みなみ", code: codeB))
@@ -133,12 +136,11 @@ struct EmulatorTests {
         let account = FirebaseAccount(phone), otherAccount = FirebaseAccount(other)
         let anonymous = try await phone.signIn()
         let profile = Profile(name: "あおい", code: ShareCode.generate())
-        try await phone.publish(profile)
-        // 匿名のままでは、ID を取れない
+        // 匿名のままでは、フレンドの登録ができない
+        await #expect(throws: (any Error).self) { try await phone.publish(profile) }
         var named = profile
         named.handle = name
         named.isListed = true
-        await #expect(throws: (any Error).self) { try await phone.publish(named) }
 
         #expect(account.provider == nil)
         try await account.link(google(name))

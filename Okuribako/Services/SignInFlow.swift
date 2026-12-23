@@ -20,6 +20,23 @@ enum SignInFlow {
         }
     }
 
+    /// 削除の前の確認。Google は、残っているログインを使って画面を出さずに済ませる。
+    /// Apple は、連携を取り消すための番号をもらうのに、毎回 Apple の画面が要る
+    static func tokenForDeletion(of provider: AccountProvider, apple controller: AuthorizationController) async throws -> SignInToken? {
+        if provider == .google, let clientID = googleClientID, GIDSignIn.sharedInstance.hasPreviousSignIn() {
+            GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+            if let user = try? await GIDSignIn.sharedInstance.restorePreviousSignIn(), let idToken = user.idToken?.tokenString {
+                return .google(idToken: idToken, accessToken: user.accessToken.tokenString)
+            }
+        }
+        return try await token(for: provider, apple: controller)
+    }
+
+    /// SDK に入っている G マーク
+    static let googleLogo: UIImage? = Bundle.main.url(forResource: "GoogleSignIn_GoogleSignIn", withExtension: "bundle")
+        .flatMap(Bundle.init(url:))
+        .flatMap { UIImage(named: "google", in: $0, with: nil) }
+
     /// 設定ファイルと、戻ってくるための URL がそろっているか。無いまま呼ぶと SDK が落ちる
     static var canUseGoogle: Bool {
         #if DEBUG

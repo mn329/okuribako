@@ -2,16 +2,12 @@ import PhotosUI
 import SwiftUI
 
 /// 写真・名前・ユーザー ID・ひとことを、まとめて決める。保存は右上
-struct ProfileEditor<Header: View, Footer: View>: View {
+struct ProfileEditor: View {
     let runner: ActionRunner
     var saveLabel: String?
     var onSaved: () -> Void = {}
-    /// 入力欄の上と下に足すもの
-    @ViewBuilder var header: Header
-    @ViewBuilder var footer: Footer
 
     @Environment(FriendStore.self) private var friends
-    @Environment(AccountStore.self) private var account
     @State private var name = ""
     @State private var handle = ""
     @State private var isListed = true
@@ -37,9 +33,7 @@ struct ProfileEditor<Header: View, Footer: View>: View {
 
     var body: some View {
         Form {
-            header
             fields
-            footer
         }
         .warmForm()
         .toolbar {
@@ -47,7 +41,7 @@ struct ProfileEditor<Header: View, Footer: View>: View {
                 if runner.isWorking {
                     ProgressView()
                 } else {
-                    Button(saveLabel ?? (friends.profile == nil ? "登録する" : "保存する"), action: save)
+                    Button(saveLabel ?? "保存する", action: save)
                         .disabled(trimmedName.isEmpty || !isHandleValid || !isChanged)
                 }
             }
@@ -115,37 +109,37 @@ struct ProfileEditor<Header: View, Footer: View>: View {
             TextField("名前（ニックネーム）", text: $name)
                 .focused($focus, equals: .name)
                 .submitLabel(.done)
-            TextField("ひとこと（なくても大丈夫です）", text: $bio)
+            TextField("ひとこと（任意）", text: $bio)
                 .focused($focus, equals: .bio)
                 .submitLabel(.done)
                 .accessibilityLabel("ひとこと")
         } header: {
             Text("名前とひとこと")
         } footer: {
-            Text("本名でなくても大丈夫です。写真・名前・ひとことは、フレンドと、あなたのコードかユーザーIDを知っている人に見えます。サーバー（Firebase）に保存されます。")
+            Text("フレンドと、あなたのコードかIDを知っている人に見えます。")
         }
 
-        if account.isSignedIn {
-            Section {
-                HStack(spacing: 2) {
-                    Text("@").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("minami_1225", text: $handle)
-                        .focused($focus, equals: .handle)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-                        .submitLabel(.done)
-                        .accessibilityLabel("ユーザーID")
-                }
-                Toggle("検索で見つかるようにする", isOn: $isListed)
-            } header: {
-                Text("ユーザーID")
-            } footer: {
-                Text(isHandleValid
-                    ? "友だちが、あなたを探すときに使います。英小文字で始まる 4〜15 文字の英数字と _。\n検索で見つかるようにすると、知らない人にも ID・写真・名前・ひとことが見えます。フレンドになるには、あなたの承認が必要です。"
-                    : "英小文字で始まる 4〜15 文字の英数字と _ で決めてください。")
-                    .foregroundStyle(isHandleValid ? Color.secondary : .red)
+        Section {
+            HStack(spacing: 2) {
+                Text("@").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("minami_1225", text: $handle)
+                    .focused($focus, equals: .handle)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .submitLabel(.done)
+                    .accessibilityLabel("ユーザーID")
             }
+            Toggle("検索で見つかるようにする", isOn: $isListed)
+        } header: {
+            Text("ユーザーID")
+        } footer: {
+            Text(isHandleValid
+                ? "英小文字・数字・_・. で 4〜15 文字。\n検索をオンにすると、誰でもプロフィールを見られます。"
+                : handle.contains("..") || handle.hasSuffix(".")
+                ? ". は、続けたり最後に付けたりできません。"
+                : "英小文字で始まる 4〜15 文字で、使えるのは英小文字・数字・_・. です。")
+                .foregroundStyle(isHandleValid ? Color.secondary : .red)
         }
     }
 }

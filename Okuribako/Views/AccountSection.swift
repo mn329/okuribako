@@ -4,7 +4,6 @@ import SwiftUI
 /// Apple / Google のログイン。前に使ったアカウントなら、切り替えてよいかを聞く
 struct SignInButtons: View {
     let runner: ActionRunner
-    var isLarge = false
     /// 前の登録を戻し終えてから呼ぶ
     var onSignedIn: () -> Void = {}
 
@@ -17,22 +16,14 @@ struct SignInButtons: View {
 
     var body: some View {
         @Bindable var account = account
-        Group {
-            if isLarge {
-                VStack(spacing: 12) {
-                    large("Appleで続ける", symbol: "apple.logo", provider: .apple, isFilled: true)
-                    if SignInFlow.canUseGoogle { large("Googleで続ける", symbol: "person.badge.key", provider: .google, isFilled: false) }
-                }
-            } else {
-                Button { signIn(.apple) } label: { Label("Appleで続ける", systemImage: "apple.logo") }
-                if SignInFlow.canUseGoogle {
-                    Button { signIn(.google) } label: { Label("Googleで続ける", systemImage: "person.badge.key") }
-                }
-            }
+        VStack(spacing: 12) {
+            AppleButton { signIn(.apple) }.frame(height: 50)
+            if SignInFlow.canUseGoogle { googleButton }
         }
         .disabled(runner.isWorking)
-        .confirmationDialog("前に使っていたアカウントです", isPresented: $account.isAskingToSwitch, titleVisibility: .visible) {
-            Button("このアカウントに切り替える") {
+        .alert("前に使っていたアカウントです", isPresented: $account.isAskingToSwitch) {
+            Button("キャンセル", role: .cancel) {}
+            Button("切り替える") {
                 runner.run {
                     try await account.switchToExisting()
                     onSignedIn()
@@ -43,22 +34,25 @@ struct SignInButtons: View {
         }
     }
 
-    private func large(_ title: String, symbol: String, provider: AccountProvider, isFilled: Bool) -> some View {
-        Button { signIn(provider) } label: {
-            Label(title, systemImage: symbol)
-                .font(.body.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 52)
-                .foregroundStyle(isFilled ? .white : .black)
-                .background(isFilled ? .black : .white, in: .capsule)
-                .overlay { Capsule().strokeBorder(.black.opacity(isFilled ? 0 : 0.2)) }
+    /// Google の決まりに合わせた、白地に G マークのボタン
+    private var googleButton: some View {
+        Button { signIn(.google) } label: {
+            HStack(spacing: 8) {
+                if let logo = SignInFlow.googleLogo { Image(uiImage: logo).resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true) }
+                Text("Googleで続ける").font(.system(size: 19, weight: .medium)).foregroundStyle(Color(white: 0.12))
+            }
+            .frame(maxWidth: .infinity, minHeight: 50)
+            .background(.white, in: .rect(cornerRadius: AppleButton.cornerRadius))
+            .overlay { RoundedRectangle(cornerRadius: AppleButton.cornerRadius).strokeBorder(Color(white: 0.46)) }
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
 
     private var switchMessage: String {
-        var message = "前の名前とフレンドに戻します。"
-        if friends.profile != nil { message += "この端末でいま登録している名前とフレンドは消えます。" }
-        if hasSentBoxes { message += "この端末からこれまでに送った箱は、サーバーから消せなくなります。" }
+        var message = "前に登録した名前とフレンドに戻ります。"
+        if friends.profile != nil { message += "この iPhone でいま登録している名前とフレンドは消えます。" }
+        if hasSentBoxes { message += "この iPhone からこれまでに送った箱は、取り消せなくなります。" }
         return message
     }
 
@@ -71,32 +65,105 @@ struct SignInButtons: View {
     }
 }
 
-/// Apple / Google でログインする、またはログアウトする
+/// Apple が用意しているボタン
+private struct AppleButton: UIViewRepresentable {
+    static let cornerRadius = 12.0
+    let action: () -> Void
+
+    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
+        let button = ASAuthorizationAppleIDButton(type: .continue, style: .black)
+        button.cornerRadius = Self.cornerRadius
+        button.accessibilityLabel = "Appleで続ける"
+        button.addTarget(context.coordinator, action: #selector(Coordinator.tap), for: .touchUpInside)
+        return button
+    }
+
+    func updateUIView(_ button: ASAuthorizationAppleIDButton, context: Context) {
+        context.coordinator.action = action
+        button.isEnabled = context.environment.isEnabled
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var action: () -> Void
+        init(action: @escaping () -> Void) { self.action = action }
+        @objc func tap() { action() }
+    }
+}
+
+enum SettingsPage: Hashable { case profile }
+
+/// 自分のプロフィールのカード。押すと、プロフィール設定を開く
+struct ProfileCardRow: View {
+    @Environment(AccountStore.self) private var account
+    @Environment(FriendStore.self) private var friends
+
+    var body: some View {
+        NavigationLink(value: SettingsPage.profile) {
+            HStack(spacing: 16) {
+                AvatarView(name: account.profile?.name ?? "", icon: account.profile == nil ? nil : friends.myCard.icon, size: 64)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(account.profile?.name ?? "プロフィール設定").font(.title3.bold())
+                    Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    if account.profile != nil, let bio = friends.myCard.bio { Text(bio).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                }
+            }
+            .padding(.vertical, 6)
+        }
+        .accessibilityIdentifier("my-profile")
+    }
+
+    private var detail: String {
+        guard account.isSignedIn else { return "ログインして名前とIDを決める" }
+        guard let profile = account.profile else { return "名前とIDを決める" }
+        return profile.handle.map { "@\($0)" } ?? "ユーザーIDを決める"
+    }
+}
+
+/// ログアウトとアカウントの削除。押し間違えないよう、設定のいちばん下に置く
 struct AccountSection: View {
     let runner: ActionRunner
 
+    @Environment(\.authorizationController) private var authorizationController
     @Environment(AccountStore.self) private var account
     @State private var isSigningOut = false
+    @State private var isDeleting = false
 
     var body: some View {
         Section {
-            if let provider = account.provider {
-                Label("\(provider.name)でログイン中", systemImage: "checkmark.seal.fill")
-                Button("ログアウト") { isSigningOut = true }.disabled(runner.isWorking)
-            } else {
-                SignInButtons(runner: runner)
-            }
+            if let provider = account.provider { Text("\(provider.name)でログイン中").foregroundStyle(.secondary) }
+            Button("ログアウト") { isSigningOut = true }
+                .foregroundStyle(.primary)
+                .alert("ログアウトしますか？", isPresented: $isSigningOut) {
+                    Button("キャンセル", role: .cancel) {}
+                    Button("ログアウト", role: .destructive) { runner.run { try await account.signOut() } }
+                } message: {
+                    Text("箱はこの iPhone に残ります。\nログアウト中は、送った箱を取り消せません。")
+                }
+            Button("アカウントを削除", role: .destructive) { isDeleting = true }
+                .alert("アカウントを削除しますか？", isPresented: $isDeleting) {
+                    Button("キャンセル", role: .cancel) {}
+                    Button("削除する", role: .destructive, action: delete)
+                } message: {
+                    Text("プロフィールとフレンドが消え、元に戻せません。\n\n送った箱は残ります。消したい箱は、先に削除してください。")
+                }
         } header: {
             Text("アカウント")
         } footer: {
-            Text(account.isSignedIn
-                ? "機種変更しても、プロフィールとフレンドが戻ります。箱は端末の中にあるので、アカウントでは戻りません。"
-                : "ログインすると、機種変更してもプロフィールとフレンドが戻り、ユーザーIDで探せるようになります。")
+            Text("機種変更すると、フレンドは戻りますが、箱は戻りません。")
         }
-        .confirmationDialog("ログアウトしますか？", isPresented: $isSigningOut, titleVisibility: .visible) {
-            Button("ログアウト", role: .destructive) { runner.run { try await account.signOut() } }
-        } message: {
-            Text("箱は端末に残ります。フレンドは、もう一度ログインすると戻ります。ログアウト中は、送った箱をサーバーから消せません。")
+        .disabled(runner.isWorking)
+    }
+
+    private func delete() {
+        runner.run {
+            guard
+                let provider = account.provider,
+                let token = try await SignInFlow.tokenForDeletion(of: provider, apple: authorizationController)
+            else { return }
+            try await account.delete(confirmedBy: token)
         }
     }
 }

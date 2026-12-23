@@ -30,7 +30,8 @@ service cloud.firestore {
       }
     }
 
-    // Apple か Google でログインした人。匿名のままログイン情報を失うと、ID を手放せなくなるため
+    // Apple か Google でログインした人。フレンドの登録と追加は、この人だけができる。
+    // 匿名のままログイン情報を失うと、登録を消せなくなるため。前に匿名で登録した分は、読めて消せる
     function hasAccount() {
       return request.auth != null
         && (request.auth.token.firebase.sign_in_provider != 'anonymous' || request.auth.token.firebase.identities.size() > 0);
@@ -43,7 +44,7 @@ service cloud.firestore {
     // フレンドコード。渡した相手だけが、名前と利用者 ID を引ける（一覧は不可）
     match /friendCodes/{code} {
       function isValid() {
-        return isOwner(request.resource.data)
+        return isOwner(request.resource.data) && hasAccount()
           && request.resource.data.keys().hasOnly(['ownerUid', 'name'])
           && isName(request.resource.data.name);
       }
@@ -63,7 +64,7 @@ service cloud.firestore {
       }
 
       allow get: if request.auth != null;
-      allow create: if handle.matches('[a-z][a-z0-9_]{3,14}') && isValid();
+      allow create: if handle.matches('[a-z][a-z0-9_]*([.][a-z0-9_]+)*') && handle.size() >= 4 && handle.size() <= 15 && isValid();
       allow update: if isOwner(resource.data) && isValid();
       allow delete: if request.auth != null && (resource == null || isOwner(resource.data));
     }
@@ -106,7 +107,7 @@ service cloud.firestore {
 
       // 本人の設定。別の端末でログインしたときに戻すために使う
       allow get, delete: if isMe();
-      allow create, update: if isMe()
+      allow create, update: if isMe() && hasAccount()
         && request.resource.data.keys().hasOnly(['name', 'code', 'handle', 'isListed'])
         && isName(request.resource.data.name)
         && request.resource.data.code is string && request.resource.data.code.size() == 8;
@@ -152,10 +153,11 @@ service cloud.firestore {
         }
 
         allow read, delete: if isMe();
-        allow create, update: if isMe() && friend != uid && isValid();
-        allow create: if isFriend() && isValid() && !request.resource.data.blocked && knowsCode();
+        allow create: if isMe() && hasAccount() && friend != uid && isValid();
+        allow update: if isMe() && friend != uid && isValid();
+        allow create: if isFriend() && hasAccount() && isValid() && !request.resource.data.blocked && knowsCode();
         // uid から自分への申請を、自分が承認した
-        allow create: if isFriend() && isValid() && !request.resource.data.blocked
+        allow create: if isFriend() && hasAccount() && isValid() && !request.resource.data.blocked
           && exists(/databases/$(database)/documents/people/$(friend)/requests/$(uid));
         allow update: if isFriend() && isValid() && !resource.data.blocked && !request.resource.data.blocked
           && (request.resource.data.via == resource.data.via || knowsCode());

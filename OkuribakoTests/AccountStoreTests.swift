@@ -45,6 +45,34 @@ struct AccountStoreTests {
         return (AccountStore(service: account, friends: friends), friends, account)
     }
 
+    /// フレンドはログインした人だけ。前の版でログインせずに登録した人も、ログインすればそのまま使える
+    @Test func friendsNeedAnAccount() async throws {
+        let (account, friends, _) = make()
+        try await friends.join(name: "あおい")
+        #expect(account.profile == nil)
+        let registered = friends.profile
+        try await account.signIn(token)
+        #expect(account.profile != nil && account.profile == registered)
+    }
+
+    /// 起動の途中など、最初は読めなかったログインに、あとから気付く
+    @Test func noticesALoginThatWasNotReadableAtLaunch() async throws {
+        let (account, _, service) = make()
+        server.profiles["phone"] = Profile(name: "あおい", code: "ABCDEFGH")
+        service.provider = .google
+        #expect(!account.isSignedIn)
+        try await account.restoreIfNeeded()
+        #expect(account.isSignedIn && account.profile?.name == "あおい")
+    }
+
+    /// 登録を戻せていない端末からでも、サーバーに残さず消す
+    @Test func deletingRemovesARegistrationThatWasNeverRestored() async throws {
+        let (account, friends, _) = try await reinstalled()
+        #expect(friends.profile == nil)
+        try await account.delete(confirmedBy: token)
+        #expect(server.profiles.isEmpty && server.codes.isEmpty)
+    }
+
     @Test func signingInKeepsEverything() async throws {
         let (account, friends, _) = make()
         try await friends.join(name: "あおい")
@@ -257,13 +285,14 @@ struct SearchTests {
         #expect(server.asks["b"]?.isEmpty == true)
     }
 
-    @Test(arguments: [("@Minami_1225", "minami_1225"), ("abcd", "abcd"), ("a23456789012345", "a23456789012345")])
+    @Test(arguments: [("@Minami_1225", "minami_1225"), ("abcd", "abcd"), ("a23456789012345", "a23456789012345"), ("mina.mi_12", "mina.mi_12")])
     func acceptsUserIDs(input: String, id: String) { #expect(UserID.normalize(input) == id) }
 
-    @Test(arguments: ["abc", "a234567890123456", "1minami", "_minami", "mi-nami", "みなみです", "mi nami", ""])
+    @Test(arguments: ["abc", "a234567890123456", "1minami", "_minami", "mi-nami", "みなみです", "mi nami", "", ".minami", "minami.", "mina..mi"])
     func rejectsUserIDs(input: String) { #expect(UserID.normalize(input) == nil) }
 
     @Test func indexesEveryPart() {
+        #expect(UserID.grams("a.bc") == ["a.b", "a.bc", ".bc"].sorted())
         #expect(UserID.grams("abcde") == ["abc", "abcd", "abcde", "bcd", "bcde", "cde"])
         // サーバーのルールの上限（120）に収まる
         #expect(UserID.grams("abcdefghijklmno").count == 91)

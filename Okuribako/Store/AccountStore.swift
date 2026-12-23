@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Apple / Google でのログイン。ログインしなくても、箱は送り合える
+/// Apple / Google でのログイン。箱はログインしなくても送り合える。フレンドは、ログインした人だけが使える
 @MainActor
 @Observable
 final class AccountStore {
@@ -21,6 +21,8 @@ final class AccountStore {
 
     var isAvailable: Bool { service != nil }
     var isSignedIn: Bool { provider != nil }
+    /// フレンド機能を使える人の登録。前の版ではログインせずに登録できたので、その人にもログインしてもらう
+    var profile: Profile? { isSignedIn ? friends.profile : nil }
 
     /// - Parameter hasNothingToLose: この端末から送った箱が無い。名前の登録も無ければ、確認せずに前のアカウントへ入る
     func signIn(_ token: SignInToken, hasNothingToLose: Bool = false) async throws {
@@ -32,12 +34,15 @@ final class AccountStore {
             isAskingToSwitch = true
             return
         }
-        provider = service.provider
+        // 前の登録を戻し終えてから知らせる。先に知らせると、作り直しの画面が一瞬出る
+        defer { provider = service.provider }
         try await friends.restore()
     }
 
     /// ログインは残っているのに登録が無いとき（入れ直したあとや、途中で通信が切れたとき）に戻す
     func restoreIfNeeded() async throws {
+        // 起動の途中では、まだ読めていないことがある
+        if provider == nil { provider = service?.provider }
         guard isSignedIn, !hasRestored, friends.profile == nil else { return }
         try await friends.restore()
         hasRestored = true
@@ -49,7 +54,7 @@ final class AccountStore {
         isAskingToSwitch = false
         try await friends.leave()
         try await service.switchToExisting()
-        provider = service.provider
+        defer { provider = service.provider }
         try await friends.restore()
     }
 
@@ -67,6 +72,8 @@ final class AccountStore {
     func delete(confirmedBy token: SignInToken) async throws {
         let service = try available()
         try await service.confirm(token)
+        // 登録が端末に無いまま消すと、サーバーに残って、だれも消せなくなる
+        if friends.profile == nil { try await friends.restore() }
         try await friends.leave()
         try await service.deleteUser()
         provider = nil

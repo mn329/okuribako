@@ -70,16 +70,16 @@ struct CreateBoxView: View {
                         DatePicker("開ける日", selection: $draft.openDate, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
                             .environment(\.locale, Locale(identifier: "ja_JP"))
                     } footer: {
-                        Text("この日が来るまで、中身は見られません。")
+                        Text("この日まで、中身は見られません。")
                     }
 
                     Section {
                         MainPhotoRow(item: $pickerItem, photo: $photo, isLoading: isLoadingPhoto)
                         MemoryRow(items: $memoryItems, memories: $memories, isLoading: isLoadingMemories)
                     } header: {
-                        Text("写真（なくても作れます）")
+                        Text("写真（任意）")
                     } footer: {
-                        Text("思い出の写真は、箱を開けたときに古い順に浮かびます。")
+                        Text("思い出の写真は、開けたときに古い順に出てきます。")
                     }
 
                     Section("箱の色") { BoxColorPicker(color: $draft.color) }
@@ -89,13 +89,13 @@ struct CreateBoxView: View {
                     } header: {
                         Text("開けたあとのカード")
                     } footer: {
-                        Text("見本をタップすると、開けたあとの画面を確かめられます。")
+                        Text("見本をタップするとプレビューできます。")
                     }
 
                     Section {
                         Button(action: save) { Text("この箱を保存").bold().frame(maxWidth: .infinity) }.disabled(!canSave)
                     } footer: {
-                        Text(trimmedTitle.isEmpty ? "タイトルを入れると保存できます。" : recipient == nil ? "保存したあとに、送る相手を選べます。" : "保存すると、届ける画面に進みます。")
+                        Text(trimmedTitle.isEmpty ? "タイトルを入れると保存できます。" : recipient == nil ? "送る相手は、保存したあとに選べます。" : "次の画面で届けます。")
                     }
                 }
                 .onChange(of: focus) { _, field in
@@ -116,8 +116,11 @@ struct CreateBoxView: View {
                     Button("キャンセル", systemImage: "xmark", role: .cancel) {
                         if hasDraft { isConfirmingDiscard = true } else { dismiss() }
                     }
-                    .confirmationDialog("書きかけの箱があります", isPresented: $isConfirmingDiscard, titleVisibility: .visible) {
-                        Button("入力した内容を破棄", role: .destructive) { dismiss() }
+                    .alert("書きかけの箱があります", isPresented: $isConfirmingDiscard) {
+                        Button("書き続ける", role: .cancel) {}
+                        Button("消す", role: .destructive) { dismiss() }
+                    } message: {
+                        Text("閉じると、入力した内容が消えます。")
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {

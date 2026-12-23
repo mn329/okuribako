@@ -114,7 +114,7 @@ struct NextBoxView: View {
                     Text("日").font(.headline)
                 }
             }
-            Text(entry.days == 0 ? (item.isReceived ? "開けられます" : "相手に届く日です") : "開ける日まで").font(.caption2).opacity(0.85)
+            Text(entry.days == 0 ? (item.isReceived ? "開けられます" : "相手が開ける日です") : "開ける日まで").font(.caption2).opacity(0.85)
         }
         .foregroundStyle(.white)
         .minimumScaleFactor(0.7)

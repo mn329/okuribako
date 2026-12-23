@@ -40,6 +40,8 @@ struct OkuribakoApp: App {
                     guard Self.checksOnlyInBackground else { return }
                     for await _ in NotificationCenter.default.notifications(named: UIApplication.didEnterBackgroundNotification) {
                         let task = UIApplication.shared.beginBackgroundTask()
+                        // 閉じた直後だと、iOS がまだ開いているとみなして通知を出さない
+                        try? await Task.sleep(for: .seconds(2))
                         await checkInbox()
                         UIApplication.shared.endBackgroundTask(task)
                     }

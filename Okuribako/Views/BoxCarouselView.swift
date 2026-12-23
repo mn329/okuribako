@@ -40,16 +40,16 @@ struct BoxCarouselView: View {
         }
         .fullScreenCover(item: $openingBox) { OpenBoxView(box: $0) }
         .sheet(item: $sendingBox) { SendBoxView(box: $0) }
-        .confirmationDialog(
+        .alert(
             "「\(deletingBox?.title ?? "")」を削除しますか？",
             isPresented: Binding(presenting: $deletingBox),
-            titleVisibility: .visible,
             presenting: deletingBox
         ) { box in
+            Button("キャンセル", role: .cancel) {}
             Button("削除", role: .destructive) { delete(box) }
         } message: { box in
             Text(box.origin == .created && (box.shareCode ?? box.pendingShareCode) != nil
-                ? "相手がまだ開けていない場合、受け取ったあとでも、二度と開けられなくなります。"
+                ? "相手がまだ開けていなければ、受け取り済みでも開けられなくなります。"
                 : "元に戻せません。")
         }
         .alert("箱の削除", isPresented: Binding(presenting: $errorMessage)) {} message: {

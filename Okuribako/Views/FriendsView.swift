@@ -1,37 +1,38 @@
 import SwiftUI
 
-/// フレンドの一覧。追加・招待・相手のページへの入り口
+/// フレンドと申請の一覧。自分のプロフィールは設定に、フレンドになる方法は `AddFriendForm` にまとめる
 struct FriendsView: View {
     /// リンクから開いたときの、相手のコード
     @Binding var invitation: String?
     /// この人に贈る箱を作り始める
     var onGift: (Friend) -> Void
+    var onSetUpProfile: () -> Void
 
     @Environment(FriendStore.self) private var friends
+    @Environment(AccountStore.self) private var account
     @State private var runner = ActionRunner()
     @State private var isAdding = false
-    @State private var isInviting = false
+    @State private var path: [Friend] = []
     @State private var code = ""
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
-                if let profile = friends.profile {
+                if account.profile != nil {
                     Form {
                         if !friends.requests.isEmpty { requestSection }
-                        mySection(profile)
                         listSection
                         if !friends.sentRequests.isEmpty { waitingSection }
                     }
                     .warmForm()
                 } else {
-                    RegistrationForm(runner: runner)
+                    ProfilePrompt { Button("プロフィール設定へ", action: onSetUpProfile) }
                 }
             }
             .navigationTitle("フレンド")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if friends.profile != nil {
+                if account.profile != nil {
                     ToolbarItem(placement: .primaryAction) {
                         Button("フレンドを追加", systemImage: "person.badge.plus") { isAdding = true }
                     }
@@ -51,18 +52,20 @@ struct FriendsView: View {
             }
             .tint(.brand)
         }
-        .sheet(isPresented: $isInviting) { if let profile = friends.profile { InviteView(profile: profile).tint(.brand) } }
         .onChange(of: invitation, initial: true) { openInvitation() }
-        .onChange(of: friends.profile == nil) { openInvitation() }
+        .onChange(of: account.profile == nil) { _, hasLeft in
+            // 前の人のフレンドのページを残さない
+            if hasLeft { path = [] } else { openInvitation() }
+        }
         // 相手が追加してくれた分を出す。通信できなければ、前の一覧のまま
-        .task(id: friends.profile == nil) { try? await reload() }
+        .task(id: account.profile == nil) { try? await reload() }
         .refreshable { await runner.perform { try await reload() } }
         .errorAlert(runner)
     }
 
-    /// 登録がまだなら、登録が終わってから出す
+    /// ログインか登録がまだなら、終わってから出す
     private func openInvitation() {
-        guard let invitation, friends.profile != nil else { return }
+        guard let invitation, account.profile != nil else { return }
         code = ShareCode.display(invitation)
         self.invitation = nil
         isAdding = true
@@ -71,18 +74,6 @@ struct FriendsView: View {
     private func reload() async throws {
         try await friends.refresh()
         await friends.loadCards(for: (friends.friends + friends.requests + friends.sentRequests).map(\.id))
-    }
-
-    private func mySection(_ profile: Profile) -> some View {
-        Section {
-            NavigationLink { ProfileEditView() } label: {
-                PersonRow(name: profile.name, card: friends.myCard, detail: profile.handle.map { "@\($0)" } ?? "ユーザーIDを決める")
-            }
-            .accessibilityIdentifier("my-profile")
-            Button { isInviting = true } label: { Label("友だちを招待", systemImage: "qrcode") }
-        } header: {
-            Text("あなた")
-        }
     }
 
     private var requestSection: some View {
@@ -105,7 +96,7 @@ struct FriendsView: View {
         } header: {
             Text("届いた申請")
         } footer: {
-            Text("名前と写真は、相手が自分で決めたものです。心当たりのない人は断ってください。相手には知らされません。")
+            Text("心当たりのない人は断りましょう。相手に通知は届きません。")
         }
     }
 
@@ -119,7 +110,7 @@ struct FriendsView: View {
                 VStack(spacing: 12) {
                     Text("まだフレンドがいません").font(.headline)
                     Text("フレンドになると、選ぶだけで箱を届けられます。").font(.footnote).foregroundStyle(.secondary)
-                    Button("フレンドを探す") { isAdding = true }.buttonStyle(.borderedProminent)
+                    Button("フレンドを追加") { isAdding = true }.buttonStyle(.borderedProminent)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)

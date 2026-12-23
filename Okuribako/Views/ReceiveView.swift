@@ -36,13 +36,14 @@ struct ReceiveView: View {
                     } header: {
                         Text("コード")
                     } footer: {
-                        Text("送られてきた 8 桁のコードを入力してください。")
+                        Text("届いた 8 桁のコードを入力します。")
                     }
-                }
-                Section {
-                    Button("ファイルから", systemImage: "folder") { isChoosingFile = true }
-                } footer: {
-                    Text("AirDrop やメッセージで届いた「.okuribako」ファイルを選びます。")
+                } else {
+                    Section {
+                        Button("ファイルから", systemImage: "folder") { isChoosingFile = true }
+                    } footer: {
+                        Text("AirDrop やメッセージで届いた「.okuribako」ファイルを選びます。")
+                    }
                 }
             }
             .navigationTitle("箱を受け取る")

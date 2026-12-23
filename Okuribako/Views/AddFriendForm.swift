@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// ID で探すか、コードを入力してフレンドになる
+/// フレンドになる方法をまとめた画面。ID で探す、自分のコードを見せる、相手のコードを入力する
 struct AddFriendForm: View {
     var onAdded: () -> Void
     /// リンクや QR から来た。入力中に欄を並べ替えると落ちるので、開いたときに決める
@@ -24,15 +24,17 @@ struct AddFriendForm: View {
 
     var body: some View {
         Group {
-            if friends.profile == nil {
-                RegistrationForm(runner: runner)
+            if account.profile == nil {
+                ProfilePrompt { NavigationLink("プロフィール設定へ") { ProfileEditView() } }
             } else {
                 Form {
                     if startsWithCode {
                         codeSection
                         searchSection
+                        inviteSection
                     } else {
                         searchSection
+                        inviteSection
                         codeSection
                     }
                 }
@@ -43,6 +45,17 @@ struct AddFriendForm: View {
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert(runner)
         .preferredColorScheme(.light)
+    }
+
+    @ViewBuilder
+    private var inviteSection: some View {
+        if let profile = account.profile {
+            Section {
+                NavigationLink { InviteView(profile: profile) } label: { Label("自分のQRコードを見せる", systemImage: "qrcode") }
+            } footer: {
+                Text("カメラで読み取ってもらうか、リンクを送れます。")
+            }
+        }
     }
 
     private var codeSection: some View {
@@ -63,43 +76,38 @@ struct AddFriendForm: View {
             } label: { ProgressLabel("フレンドに追加", isWorking: runner.isWorking) }
                 .disabled(code == nil || runner.isWorking)
         } header: {
-            Text("コードで追加")
+            Text("相手のコードを入力")
         } footer: {
-            Text("相手の「友だちを招待」に出るコードです。QR コードなら、iPhone のカメラで読むだけで、この画面が開きます。追加すると、お互いのフレンドになります。")
+            Text("相手のQRコードの下にある 8 桁のコードです。")
         }
     }
 
-    @ViewBuilder
     private var searchSection: some View {
-        if account.isSignedIn {
-            Section {
-                HStack {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                    TextField("ユーザーIDの一部", text: $query)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-                        .submitLabel(.search)
-                        .accessibilityLabel("探すユーザーID")
-                    if runner.isWorking { ProgressView() }
-                }
-                if let results {
-                    if results.isEmpty { Text("見つかりませんでした").foregroundStyle(.secondary) }
-                    ForEach(results) { resultRow($0) }
-                }
-            } header: {
-                Text("ユーザーIDで探す")
-            } footer: {
-                Text("3 文字以上で探せます。見つかるのは、検索に出ることを選んだ人だけです。相手が承認すると、フレンドになります。")
+        Section {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("ユーザーIDの一部", text: $query)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.asciiCapable)
+                    .submitLabel(.search)
+                    .accessibilityLabel("探すユーザーID")
+                if runner.isWorking { ProgressView() }
             }
-            // 打ち終わるのを待って探す。1 文字ごとには通信しない
-            .task(id: query) {
-                results = nil
-                guard UserID.query(query).count >= UserID.minimumQuery, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
-                await search()
+            if let results {
+                if results.isEmpty { Text("見つかりませんでした").foregroundStyle(.secondary) }
+                ForEach(results) { resultRow($0) }
             }
-        } else {
-            AccountSection(runner: runner)
+        } header: {
+            Text("ユーザーIDで探す")
+        } footer: {
+            Text("3 文字以上で検索。相手が承認するとフレンドになります。")
+        }
+        // 打ち終わるのを待って探す。1 文字ごとには通信しない
+        .task(id: query) {
+            results = nil
+            guard UserID.query(query).count >= UserID.minimumQuery, (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            await search()
         }
     }
 

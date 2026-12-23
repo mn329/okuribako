@@ -1,7 +1,7 @@
 import Foundation
 
 struct Friend: Identifiable, Codable, Hashable, Sendable {
-    /// 匿名の利用者 ID
+    /// 利用者 ID
     let id: String
     var name: String
 }
@@ -45,7 +45,8 @@ enum UserID {
     /// 先頭の @ と大文字を吸収する。使えない文字があれば nil
     static func normalize(_ input: String) -> String? {
         let id = query(input)
-        guard length.contains(id.count), let first = id.first, ("a"..."z").contains(first), id.allSatisfy(isAllowed) else { return nil }
+        guard length.contains(id.count), let first = id.first, ("a"..."z").contains(first), id.allSatisfy(isAllowed),
+              !id.contains(".."), !id.hasSuffix(".") else { return nil }
         return id
     }
 
@@ -66,7 +67,7 @@ enum UserID {
     }
 
     private static func isAllowed(_ character: Character) -> Bool {
-        ("a"..."z").contains(character) || ("0"..."9").contains(character) || character == "_"
+        ("a"..."z").contains(character) || ("0"..."9").contains(character) || character == "_" || character == "."
     }
 }
 

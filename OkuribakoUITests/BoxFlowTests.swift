@@ -50,7 +50,9 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertTrue(box.waitForExistence(timeout: 10))
 
         app.buttons["送る"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["ファイルで送る"].firstMatch.waitForExistence(timeout: 5))
+        let file = app.descendants(matching: .any)["ファイルで送る"].firstMatch, code = app.buttons["コードで送る"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5) || file.exists)
+        XCTAssertNotEqual(code.exists, file.exists, "ファイルは、コードを使えないビルドだけ")
         shoot("send")
         app.buttons["閉じる"].firstMatch.tap()
 
@@ -88,7 +90,7 @@ final class BoxFlowTests: XCTestCase {
         XCTAssertEqual(title.value as? String, "Draft")
 
         app.buttons["キャンセル"].firstMatch.tap()
-        let discard = app.buttons["入力した内容を破棄"].firstMatch
+        let discard = app.alerts.buttons["消す"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
         shoot("discard")
         XCTAssertEqual(title.value as? String, "Draft")
@@ -261,6 +263,11 @@ final class BoxFlowTests: XCTestCase {
         shoot("save-share")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() // 外側を押して閉じる
         XCTAssertTrue(shareSheet.waitForNonExistence(timeout: 5))
+        app.buttons["ストーリーズ"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Instagram'")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["保存する画像"].isHittable && app.buttons["共有"].isEnabled)
+        sleep(1)
+        shoot("save-story")
         app.buttons["写真に保存"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
         // 一度許可していれば、確認は出ずにすぐ保存される。表示は 3 秒で消えるので、先に待つ
