@@ -73,6 +73,7 @@
 		9BADDC65E9151D48BB7A0468 /* ProfileEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3F8B23424F1F255A6D88DED /* ProfileEditor.swift */; };
 		9EFAD4DD14D31E2B7317D6A8 /* OkuribakoWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEF7DF0A3D815F670AE9C721 /* OkuribakoWidget.swift */; };
 		9FAADBA60DE9CF5E7440E78D /* ProfileEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD6CFCDD68BAE6B9DC7032FB /* ProfileEditView.swift */; };
+		9FF67500B07D6460573A30E7 /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C366864B683AA56C2483AE9A /* QRScannerView.swift */; };
 		A5B65BD50167A780DBC11946 /* RibbonPathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */; };
 		A8D61AEA3BEE92412EA19C31 /* LetterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDDBC2F59E71CD4D0EF24B0C /* LetterView.swift */; };
 		A9866C66C01F46F7AF0E1A28 /* MemoryViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB2A25FED70C0922FDAD10A /* MemoryViewer.swift */; };
@@ -224,6 +225,7 @@
 		BF41CEB3986086BBFB6441A9 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCloud.swift; sourceTree = "<group>"; };
 		C29C97C5524C997CDFC1A795 /* QRCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCode.swift; sourceTree = "<group>"; };
+		C366864B683AA56C2483AE9A /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
 		C4F0A73E859CFC79DCB0790D /* FriendDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FriendDetailView.swift; sourceTree = "<group>"; };
 		C5855C137092A86C5055CB00 /* OkuribakoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoApp.swift; sourceTree = "<group>"; };
 		C6F3B5D3FA9379D34FF29248 /* ContentFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentFilter.swift; sourceTree = "<group>"; };
@@ -381,6 +383,7 @@
 				B4B64CE87B5C685AF4BB4EF2 /* PhotoRows.swift */,
 				F3F8B23424F1F255A6D88DED /* ProfileEditor.swift */,
 				AD6CFCDD68BAE6B9DC7032FB /* ProfileEditView.swift */,
+				C366864B683AA56C2483AE9A /* QRScannerView.swift */,
 				D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */,
 				682137D1E39A4394393C9CAD /* ReportDialog.swift */,
 				0BA3194C65FBF818F6DA39DF /* SaveCardView.swift */,
@@ -706,6 +709,7 @@
 				9BADDC65E9151D48BB7A0468 /* ProfileEditor.swift in Sources */,
 				005EE51ECF5BEF0FA95D03E6 /* PushReceiver.swift in Sources */,
 				CFD9232676448E3A32BDD549 /* QRCode.swift in Sources */,
+				9FF67500B07D6460573A30E7 /* QRScannerView.swift in Sources */,
 				DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */,
 				D5FF65DDCBE09A6A6580E3D6 /* Report.swift in Sources */,
 				53B42AC6AD779AFB8CEEA699 /* ReportDialog.swift in Sources */,

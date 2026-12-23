@@ -33,6 +33,9 @@ enum ShareCode {
 
     static func friendCode(from url: URL) -> String? { code(from: url, host: "friend") }
 
+    /// 読み取った QR の中身。フレンド用のリンクでなければ nil
+    static func friendCode(fromQR text: String) -> String? { URL(string: text).flatMap { friendCode(from: $0) } }
+
     private static func code(from url: URL, host: String) -> String? {
         guard url.scheme == "okuribako", url.host() == host else { return nil }
         return normalize(url.lastPathComponent)

@@ -8,11 +8,12 @@ final class AccountFlowTests: XCTestCase {
 
     override func setUp() async throws { continueAfterFailure = false }
 
-    private func launch(store: String, account: String? = nil, isOnboarding: Bool = false) {
+    private func launch(store: String, account: String? = nil, isOnboarding: Bool = false, qr: String? = nil) {
         app?.terminate()
         app = XCUIApplication()
         app.launchEnvironment["OKURIBAKO_TEST_STORE"] = store
         if isOnboarding { app.launchEnvironment["OKURIBAKO_ONBOARDING"] = "1" }
+        app.launchEnvironment["OKURIBAKO_TEST_QR"] = qr
         app.launchEnvironment["OKURIBAKO_TEST_ACCOUNT"] = account ?? "nobody"
         app.launchArguments = ["-useFirebaseEmulator"]
         app.launch()
@@ -303,5 +304,40 @@ final class AccountFlowTests: XCTestCase {
         reason.tap()
         XCTAssertTrue(app.buttons["Soraさんを承認"].waitForNonExistence(timeout: 20))
         XCTAssertFalse(app.alerts["うまくいきませんでした"].exists)
+    }
+
+    /// エミュレータが要る。シミュレータにはカメラが無いので、読み取った内容だけを渡す
+    func testScanningAQRCodeAddsAFriend() throws {
+        guard environment["EMULATOR"] != nil else { throw XCTSkip("エミュレータを使うときだけ実行する") }
+        let tag = String(Int.random(in: 10_000...99_999))
+        func signUp(_ name: String) {
+            tap("フレンド")
+            tap("プロフィール設定へ")
+            tap("Googleで続ける")
+            type(name, into: "名前（ニックネーム）")
+            tap("保存する")
+            XCTAssertTrue(app.navigationBars["フレンド"].waitForExistence(timeout: 20))
+            tap("フレンドを追加")
+        }
+        launch(store: "uitest-t\(tag)", account: "t\(tag)")
+        signUp("Sora")
+        tap("QRコードを読み取る")
+        XCTAssertTrue(app.staticTexts["カメラを使えません"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("scan-unavailable")
+        app.buttons["閉じる"].firstMatch.tap()
+        tap("自分のQRコードを見せる")
+        let code = app.staticTexts["friend-code"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let link = "okuribako://friend/" + code.label.replacingOccurrences(of: "-", with: "")
+
+        launch(store: "uitest-u\(tag)", account: "u\(tag)", qr: link)
+        signUp("Minami")
+        tap("QRコードを読み取る")
+        XCTAssertTrue(app.alerts["Soraさんをフレンドに追加しますか？"].waitForExistence(timeout: 20))
+        sleep(1)
+        shoot("scan-confirm")
+        app.alerts.buttons["追加"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["friend-Sora"].waitForExistence(timeout: 20))
     }
 }

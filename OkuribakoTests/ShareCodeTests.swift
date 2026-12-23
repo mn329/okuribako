@@ -29,4 +29,12 @@ struct ShareCodeTests {
         #expect(ShareCode.code(from: URL(string: "okuribako://receive/")!) == nil)
         #expect(ShareCode.code(from: URL(string: "https://example.com/K7QM3XPA")!) == nil)
     }
+
+    /// カメラには、関係の無い QR も映る
+    @Test func readsOnlyFriendQRCodes() {
+        #expect(ShareCode.friendCode(fromQR: "okuribako://friend/K7QM3XPA") == "K7QM3XPA")
+        for other in ["https://example.com/friend/K7QM3XPA", "okuribako://receive/K7QM3XPA", "okuribako://friend/K7QM", "K7QM3XPA", ""] {
+            #expect(ShareCode.friendCode(fromQR: other) == nil)
+        }
+    }
 }

@@ -169,12 +169,18 @@ final class FriendStore {
         blockedIDs = []
     }
 
+    /// だれのコードかを調べる。まだ追加はしない
+    func find(code: String) async throws -> Friend {
+        guard let profile else { throw DeliveryError.unavailable }
+        guard code != profile.code else { throw FriendError.isSelf }
+        return try await available().lookup(code: code)
+    }
+
     @discardableResult
     func add(code: String) async throws -> Friend {
         let service = try available()
         guard let profile else { throw DeliveryError.unavailable }
-        guard code != profile.code else { throw FriendError.isSelf }
-        let friend = try await service.lookup(code: code)
+        let friend = try await find(code: code)
         try await service.add(friend, code: code, myName: profile.name)
         try setFriends(friends.filter { $0.id != friend.id } + [friend])
         return friend

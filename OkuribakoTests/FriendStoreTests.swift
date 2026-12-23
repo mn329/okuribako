@@ -399,4 +399,14 @@ struct FriendStoreTests {
         // 似ているだけの言葉は通す
         try await a.saveProfile(name: "パチンコ好き", handle: "grape_12", isListed: true, card: ProfileCard(bio: "こころすこやかにロマンコミック"))
     }
+
+    /// 読み取っただけでは追加せず、相手の名前を確かめられる
+    @Test func findsWhoseCodeItIsWithoutAdding() async throws {
+        let a = store(mine, me: "a"), b = store(theirs, me: "b")
+        try await a.join(name: "あおい")
+        try await b.join(name: "みなみ")
+        #expect(try await a.find(code: #require(b.profile?.code)).name == "みなみ")
+        #expect(a.friends.isEmpty)
+        await #expect(throws: FriendError.isSelf) { try await a.find(code: #require(a.profile?.code)) }
+    }
 }

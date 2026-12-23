@@ -58,7 +58,7 @@ App Store Connect とアプリの設定画面の両方から開く。`main` に�
 
 - プライバシーポリシー：[privacy.md](privacy.md)
 - 利用規約：[terms.md](terms.md)
-- サポート：[support.md](support.md)（連絡先は公開前に記入）
+- サポート：[support.md](support.md)
 
 ## App のプライバシーの申告
 

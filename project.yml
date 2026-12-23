@@ -67,6 +67,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers: [com.mn329.okuribako.inbox]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         LSSupportsOpeningDocumentsInPlace: false
+        NSCameraUsageDescription: フレンドの QR コードを読み取るために使います。
         NSPhotoLibraryAddUsageDescription: 開けたあとのカードを、写真に保存するために使います。
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

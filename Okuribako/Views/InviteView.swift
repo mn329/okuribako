@@ -28,7 +28,7 @@ struct InviteView: View {
                     .font(.system(.title2, design: .monospaced, weight: .bold))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("friend-code")
-                Text("iPhone のカメラで読み取ってもらいましょう。")
+                Text("相手のおくりばこか、iPhone のカメラで読み取ってもらいましょう。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

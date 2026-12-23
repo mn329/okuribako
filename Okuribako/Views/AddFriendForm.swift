@@ -14,6 +14,10 @@ struct AddFriendForm: View {
     @State private var results: [FoundUser]?
     @State private var runner = ActionRunner()
     @State private var unblocking: FoundUser?
+    @State private var isScanning = false
+    @State private var scannedCode: String?
+    /// 読み取った相手。名前を確かめてから追加する
+    @State private var scanned: Friend?
 
     init(code: String = "", onAdded: @escaping () -> Void) {
         _input = State(initialValue: code)
@@ -51,16 +55,40 @@ struct AddFriendForm: View {
         } message: { user in
             Text("\(user.name)さんにフレンド申請を送ります。相手からも、また申請や箱が届くようになります。")
         }
+        .fullScreenCover(isPresented: $isScanning, onDismiss: lookUpScanned) { QRScannerView { scannedCode = $0 } }
+        .alert("\(scanned?.name ?? "")さんをフレンドに追加しますか？", isPresented: Binding(presenting: $scanned)) {
+            Button("キャンセル", role: .cancel) {}
+            Button("追加") { [scannedCode] in
+                guard let scannedCode else { return }
+                runner.run {
+                    try await friends.add(code: scannedCode)
+                    onAdded()
+                }
+            }
+        }
         .preferredColorScheme(.light)
+    }
+
+    private func lookUpScanned() {
+        guard let scannedCode else { return }
+        runner.run { scanned = try await friends.find(code: scannedCode) }
     }
 
     @ViewBuilder
     private var inviteSection: some View {
         if let profile = account.profile {
             Section {
+                Button {
+                    scannedCode = nil
+                    isScanning = true
+                } label: {
+                    Label("QRコードを読み取る", systemImage: "qrcode.viewfinder")
+                }
+                .foregroundStyle(.primary)
+                .disabled(runner.isWorking)
                 NavigationLink { InviteView(profile: profile) } label: { Label("自分のQRコードを見せる", systemImage: "qrcode") }
             } footer: {
-                Text("カメラで読み取ってもらうか、リンクを送れます。")
+                Text("そばにいる人は、QRコードを読み取るとすぐに追加できます。")
             }
         }
     }
