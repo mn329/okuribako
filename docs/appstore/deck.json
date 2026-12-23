@@ -1,0 +1,956 @@
+{
+  "schemaVersion": 3,
+  "appName": "おくりばこ",
+  "themeId": "okuribako",
+  "fontId": "hiragino-mincho",
+  "connectedCanvas": false,
+  "locales": [
+    "ja"
+  ],
+  "locale": "ja",
+  "device": "iphone",
+  "orientation": "portrait",
+  "appIcon": "",
+  "slidesByDevice": {
+    "iphone": [
+      {
+        "id": "iphone-1",
+        "layout": "hero",
+        "label": {
+          "ja": "おくりばこ"
+        },
+        "headline": {
+          "ja": "大切な日まで、\n開かない贈りもの。"
+        },
+        "screenshot": "/screenshots/okuribako/list.png",
+        "imageElements": [
+          {
+            "id": "ribbon1",
+            "src": "/screenshots/okuribako/ribbon-1.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 190,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 95.0,
+            "y": 790,
+            "width": 1130,
+            "height": 2306.122448979592,
+            "zIndex": 5
+          }
+        }
+      },
+      {
+        "id": "iphone-2",
+        "layout": "device-top",
+        "label": {
+          "ja": "開ける日"
+        },
+        "headline": {
+          "ja": "長押しで、\nリボンがほどける。"
+        },
+        "screenshot": "/screenshots/okuribako/open.png",
+        "inverted": true,
+        "imageElements": [
+          {
+            "id": "ribbon2",
+            "src": "/screenshots/okuribako/ribbon-2.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 2130,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 180.0,
+            "y": 110,
+            "width": 960,
+            "height": 1959.1836734693877,
+            "zIndex": 5
+          }
+        }
+      },
+      {
+        "id": "iphone-3",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "思い出"
+        },
+        "headline": {
+          "ja": "写真が、ふわりと\n浮かびあがる。"
+        },
+        "screenshot": "/screenshots/okuribako/memories.png",
+        "backgroundColor": "#FBDCCB",
+        "imageElements": [
+          {
+            "id": "ribbon3",
+            "src": "/screenshots/okuribako/ribbon-3.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 190,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 95.0,
+            "y": 790,
+            "width": 1130,
+            "height": 2306.122448979592,
+            "zIndex": 5
+          }
+        }
+      },
+      {
+        "id": "iphone-4",
+        "layout": "two-devices",
+        "label": {
+          "ja": "手紙"
+        },
+        "headline": {
+          "ja": "手紙は、一枚の\nカードに残る。"
+        },
+        "screenshot": "/screenshots/okuribako/letter.png",
+        "screenshotSecondary": "/screenshots/okuribako/save.png",
+        "backgroundColor": "#1B2350",
+        "imageElements": [
+          {
+            "id": "ribbon4",
+            "src": "/screenshots/okuribako/ribbon-4.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 190,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 480,
+            "y": 830,
+            "width": 900,
+            "height": 1836.734693877551,
+            "zIndex": 5
+          },
+          "deviceSecondary": {
+            "x": -70,
+            "y": 1130,
+            "width": 780,
+            "height": 1591.8367346938776,
+            "zIndex": 4
+          }
+        }
+      },
+      {
+        "id": "iphone-5",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "つくる"
+        },
+        "headline": {
+          "ja": "8つのひな形から、\n選んで書くだけ。"
+        },
+        "screenshot": "/screenshots/okuribako/create.png",
+        "imageElements": [
+          {
+            "id": "ribbon5",
+            "src": "/screenshots/okuribako/ribbon-5.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 190,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 95.0,
+            "y": 790,
+            "width": 1130,
+            "height": 2306.122448979592,
+            "zIndex": 5
+          }
+        }
+      },
+      {
+        "id": "iphone-6",
+        "layout": "device-top",
+        "label": {
+          "ja": "フレンド"
+        },
+        "headline": {
+          "ja": "選ぶだけで、\n箱が届く。"
+        },
+        "screenshot": "/screenshots/okuribako/friend.png",
+        "backgroundColor": "#FFE3B8",
+        "imageElements": [
+          {
+            "id": "ribbon6",
+            "src": "/screenshots/okuribako/ribbon-6.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 2130,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 180.0,
+            "y": 110,
+            "width": 960,
+            "height": 1959.1836734693877,
+            "zIndex": 5
+          }
+        }
+      },
+      {
+        "id": "iphone-7",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "ウィジェット"
+        },
+        "headline": {
+          "ja": "その日まで、\nカウントダウン。"
+        },
+        "screenshot": "/screenshots/okuribako/widget.png",
+        "inverted": true,
+        "imageElements": [
+          {
+            "id": "ribbon7",
+            "src": "/screenshots/okuribako/ribbon-7.png",
+            "transform": {
+              "x": 0,
+              "y": 0,
+              "width": 1320,
+              "height": 2868,
+              "zIndex": 1
+            },
+            "fit": "cover"
+          }
+        ],
+        "typography": {
+          "labelScale": 1.35,
+          "headlineScale": 1.08
+        },
+        "transforms": {
+          "caption": {
+            "x": 60,
+            "y": 190,
+            "width": 1200,
+            "height": 560,
+            "zIndex": 6
+          },
+          "device": {
+            "x": 95,
+            "y": 790,
+            "width": 1130,
+            "height": 2306.122448979592,
+            "zIndex": 5
+          }
+        }
+      }
+    ],
+    "android": [
+      {
+        "id": "s_my04irzt_5",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Sell one\nidea per slide."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_6",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Your headline\nlives here."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_7",
+        "layout": "two-devices",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Show two\nscreens at once."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_my04irzt_8",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 03"
+        },
+        "headline": {
+          "ja": "Flip the contrast\nfor visual rhythm."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_my04irzt_9",
+        "layout": "no-device",
+        "label": {
+          "ja": "MORE"
+        },
+        "headline": {
+          "ja": "And so\nmuch more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "ipad": [
+      {
+        "id": "s_my04irzt_a",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Made for\nthe big screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_b",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Built for\nfocus."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_c",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Always within reach."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "tvos": [
+      {
+        "id": "s_my04irzt_d",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Made for\nthe living room."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_e",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "One idea\nper screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_f",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Flip the contrast."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_my04irzt_g",
+        "layout": "no-device",
+        "label": {
+          "ja": "MORE"
+        },
+        "headline": {
+          "ja": "And so\nmuch more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "visionos": [
+      {
+        "id": "s_my04irzt_h",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "IN YOUR SPACE"
+        },
+        "headline": {
+          "ja": "A wider\nperspective."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_i",
+        "layout": "hero",
+        "label": {
+          "ja": "EXPLORE"
+        },
+        "headline": {
+          "ja": "See every detail."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "watchos": [
+      {
+        "id": "s_my04irzt_j",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "On your\nwrist."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_k",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "One glance.\nDone."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_l",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Always\nwith you."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "carplay": [
+      {
+        "id": "s_my04irzt_m",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "CARPLAY"
+        },
+        "headline": {
+          "ja": "Eyes on\nthe road."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_n",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Everything, one tap away."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_o",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Made for every drive."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "mac": [
+      {
+        "id": "s_my04irzt_p",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Made for\nyour Mac."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_q",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Everything in\none window."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_r",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "One shortcut away."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_my04irzt_s",
+        "layout": "two-devices",
+        "label": {
+          "ja": "FEATURE 03"
+        },
+        "headline": {
+          "ja": "Work across windows."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_my04irzt_t",
+        "layout": "no-device",
+        "label": {
+          "ja": "MORE"
+        },
+        "headline": {
+          "ja": "And so\nmuch more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "android-7": [
+      {
+        "id": "s_my04irzt_u",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Pocket-sized\npower."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_v",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Wide canvas,\nbigger ideas."
+        },
+        "screenshot": ""
+      }
+    ],
+    "android-10": [
+      {
+        "id": "s_my04irzt_w",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Made for\nthe big screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_x",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "Wide canvas,\nbigger ideas."
+        },
+        "screenshot": ""
+      }
+    ],
+    "feature-graphic": [
+      {
+        "id": "s_my04irzt_y",
+        "layout": "feature-graphic",
+        "label": {},
+        "headline": {
+          "ja": "Your tagline goes here."
+        },
+        "screenshot": ""
+      }
+    ],
+    "duo-outer": [
+      {
+        "id": "s_my04irzt_z",
+        "layout": "hero",
+        "label": {
+          "ja": "MEET YOUR APP"
+        },
+        "headline": {
+          "ja": "Everything,\none hand."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_10",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "One idea\nper screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_11",
+        "layout": "two-devices",
+        "label": {
+          "ja": "OPEN IT"
+        },
+        "headline": {
+          "ja": "Open it for\nthe full view."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_my04irzt_12",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Flip the contrast."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_my04irzt_13",
+        "layout": "no-device",
+        "label": {
+          "ja": "MORE"
+        },
+        "headline": {
+          "ja": "And so\nmuch more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "duo-outer-landscape": [
+      {
+        "id": "s_my04irzt_14",
+        "layout": "hero",
+        "label": {
+          "ja": "TURN IT"
+        },
+        "headline": {
+          "ja": "Made for the wide view."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_15",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "One idea\nper screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_16",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Flip the contrast."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "duo-inner": [
+      {
+        "id": "s_my04irzt_17",
+        "layout": "hero",
+        "label": {
+          "ja": "UNFOLD IT"
+        },
+        "headline": {
+          "ja": "Room for\nthe whole view."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_18",
+        "layout": "device-bottom",
+        "label": {
+          "ja": "FEATURE 01"
+        },
+        "headline": {
+          "ja": "One idea\nper screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_19",
+        "layout": "two-devices",
+        "label": {
+          "ja": "FOLDED + OPEN"
+        },
+        "headline": {
+          "ja": "Turn it, open it,\nkeep going."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_my04irzt_1a",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "Flip the contrast."
+        },
+        "screenshot": "",
+        "inverted": true
+      }
+    ],
+    "duo-inner-landscape": [
+      {
+        "id": "s_my04irzt_1b",
+        "layout": "hero",
+        "label": {
+          "ja": "UNFOLD IT"
+        },
+        "headline": {
+          "ja": "Lead with the two-pane view."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_1c",
+        "layout": "two-devices",
+        "label": {
+          "ja": "FOLDED + OPEN"
+        },
+        "headline": {
+          "ja": "Same moment, closed and open."
+        },
+        "screenshot": "",
+        "screenshotSecondary": ""
+      },
+      {
+        "id": "s_my04irzt_1d",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "FEATURE 02"
+        },
+        "headline": {
+          "ja": "One idea\nper screen."
+        },
+        "screenshot": ""
+      },
+      {
+        "id": "s_my04irzt_1e",
+        "layout": "device-top",
+        "label": {
+          "ja": "FEATURE 03"
+        },
+        "headline": {
+          "ja": "Show what only the wide screen can."
+        },
+        "screenshot": "",
+        "inverted": true
+      },
+      {
+        "id": "s_my04irzt_1f",
+        "layout": "no-device",
+        "label": {
+          "ja": "MORE"
+        },
+        "headline": {
+          "ja": "And so much more."
+        },
+        "screenshot": ""
+      }
+    ],
+    "creative-universal": [
+      {
+        "id": "s_my04irzt_1g",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "NEW"
+        },
+        "headline": {
+          "ja": "Your app,\nat a glance."
+        },
+        "screenshot": ""
+      }
+    ],
+    "creative-header": [
+      {
+        "id": "s_my04irzt_1h",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "NEW"
+        },
+        "headline": {
+          "ja": "Your app,\nat a glance."
+        },
+        "screenshot": ""
+      }
+    ],
+    "creative-search": [
+      {
+        "id": "s_my04irzt_1i",
+        "layout": "split-landscape",
+        "label": {
+          "ja": "NEW"
+        },
+        "headline": {
+          "ja": "Your app,\nat a glance."
+        },
+        "screenshot": ""
+      }
+    ]
+  },
+  "scene": {
+    "backdrop": "gradient",
+    "span": false,
+    "decoration": "none",
+    "shadow": 55,
+    "glow": 0,
+    "tilt": 0,
+    "headlineWeight": 700,
+    "headlineScale": 1,
+    "headlineCase": "as-typed",
+    "captionAlign": "center"
+  }
+}

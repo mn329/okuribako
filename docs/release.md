@@ -1,6 +1,6 @@
 # 公開用の文案
 
-どれも案です。App Store への提出は、まだ行っていません。TestFlight には 1.0（2）を上げてあり、内部テスターを招待すれば配れます。
+どれも案です。App Store への提出は、まだ行っていません。TestFlight には 1.0（2）を上げてあります。次は 1.0（3）です。
 
 ## Bundle ID
 
@@ -77,3 +77,19 @@ App Store Connect とアプリの設定画面の両方から開く。`main` に�
 - 年齢制限の質問では、「ユーザー生成コンテンツ」と「メッセージのやりとり」に「はい」と答える
 - 価格：無料
 - 配信地域：日本
+
+## スクリーンショット
+
+`appstore/` にあります（1320×2868 と 1206×2622、各 7 枚）。[app-store-screenshots](https://github.com/ParthJadhav/app-store-screenshots) で組みました。配置は `appstore/deck.json`。中の絵は自作です。
+
+## 出す順番
+
+1. 公開ページ（規約・ポリシー・お問い合わせ）を `main` に置く
+2. 1.0（3）を TestFlight に上げて、iPhone に入れる
+3. Firestore のルールを本番に配備する。先に配備しないと、通報とアカウント削除が本番で失敗する
+4. TestFlight 版で、Apple と Google のログイン、通報、ブロック、通知、アカウントの削除を確かめる
+5. App Store Connect を記入して提出する
+
+## 通報への対応
+
+Firebase の管理画面で、Firestore の `reports` を毎日見る。`kind` が `box` なら `target` は箱のコード、`person` なら利用者 ID。違反していたら `boxes/{コード}` と `content` を消し、くり返す人は Authentication でアカウントを無効にする。
