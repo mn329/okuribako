@@ -11,6 +11,7 @@ struct SaveCardView: View {
     @State private var image: UIImage?
     @State private var file: URL?
     @State private var isWorking = false
+    @State private var isSharing = false
     @State private var errorMessage: String?
 
     var body: some View {
@@ -33,12 +34,11 @@ struct SaveCardView: View {
             .background(Color.paper)
             .safeAreaInset(edge: .bottom) {
                 HStack(spacing: 12) {
-                    if let image, let file {
-                        ShareLink(item: file, preview: SharePreview(box.title, image: Image(uiImage: image))) {
-                            Label("共有", systemImage: "square.and.arrow.up").bold().padding(.horizontal, 8)
-                        }
-                        .buttonStyle(.glass)
+                    Button { isSharing = true } label: {
+                        Label("共有", systemImage: "square.and.arrow.up").bold().padding(.horizontal, 8)
                     }
+                    .buttonStyle(.glass)
+                    .disabled(image == nil)
                     Button { Task { await save() } } label: {
                         Label("写真に保存", systemImage: "square.and.arrow.down").bold().frame(maxWidth: .infinity)
                     }
@@ -70,6 +70,9 @@ struct SaveCardView: View {
                 errorMessage = userMessage(for: error)
             }
         }
+        .sheet(isPresented: $isSharing) {
+            if let image { ShareSheet(image: image).presentationDetents([.medium, .large]).ignoresSafeArea() }
+        }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
         }
@@ -87,4 +90,15 @@ struct SaveCardView: View {
             errorMessage = userMessage(for: error)
         }
     }
+}
+
+/// 画像そのものを渡す共有シート。ファイルの場所を渡す `ShareLink` だと、Instagram が受け取れないことがある
+private struct ShareSheet: UIViewControllerRepresentable {
+    let image: UIImage
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [image], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }
