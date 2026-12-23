@@ -2,6 +2,8 @@ import SwiftUI
 
 struct SendBoxView: View {
     let box: Box
+    /// 一番上に出す相手
+    var recipient: Friend?
 
     @Environment(BoxStore.self) private var store
     @Environment(FriendStore.self) private var friends
@@ -37,6 +39,7 @@ struct SendBoxView: View {
             // 送っている途中で閉じて、開き直したとき
             if store.isSending(box) { await send() }
             try? await friends.refresh()
+            await friends.loadCards(for: friends.friends.map(\.id))
         }
         .alert("うまくいきませんでした", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
@@ -45,28 +48,32 @@ struct SendBoxView: View {
 
     private var delivered: [Friend.ID] { store.boxes.first { $0.id == box.id }?.deliveredTo ?? [] }
 
+    private var candidates: [Friend] {
+        friends.friends.filter { $0.id == recipient?.id } + friends.friends.filter { $0.id != recipient?.id }
+    }
+
     private var friendSection: some View {
         Section {
-            ForEach(friends.friends) { friend in
+            ForEach(candidates) { friend in
                 let isDelivered = delivered.contains(friend.id)
                 Button { Task { await deliver(to: friend) } } label: {
                     HStack {
-                        Label(friend.name, systemImage: "person.crop.circle.fill")
+                        PersonRow(name: friend.name, card: friends.cards[friend.id])
                         Spacer()
                         if delivering == friend.id {
                             ProgressView()
                         } else if isDelivered {
                             Label("届けました", systemImage: "checkmark").font(.subheadline).foregroundStyle(.secondary)
                         } else {
-                            Text("届ける")
+                            Text("届ける").bold(friend.id == recipient?.id)
                         }
                     }
                 }
                 .disabled(isDelivered || delivering != nil || isSending)
                 .accessibilityIdentifier("deliver-\(friend.name)")
             }
-            NavigationLink { FriendsForm(invitation: .constant(nil)) } label: {
-                Label(friends.friends.isEmpty ? "フレンドを追加" : "フレンドの管理", systemImage: "person.badge.plus")
+            NavigationLink { AddFriendView() } label: {
+                Label("フレンドを追加", systemImage: "person.badge.plus")
             }
         } header: {
             Text("フレンド")
@@ -148,4 +155,11 @@ struct SendBoxView: View {
             errorMessage = userMessage(for: error)
         }
     }
+}
+
+/// 送る画面から進む、フレンドの追加。終わったら戻る
+private struct AddFriendView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View { AddFriendForm { dismiss() } }
 }

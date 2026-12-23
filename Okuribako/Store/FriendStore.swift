@@ -21,16 +21,31 @@ final class FriendStore {
     /// 届いた申請と、承認を待っている申請
     private(set) var requests: [Friend] = []
     private(set) var sentRequests: [Friend] = []
+    /// 自分の写真とひとこと
+    var myCard: ProfileCard { savedCards.mine }
+    /// 会った人の写真とひとこと。端末に残すのは、フレンドの分だけ
+    private(set) var cards: [String: ProfileCard] = [:]
+
+    private struct SavedCards: Codable {
+        var mine = ProfileCard()
+        var friends: [String: ProfileCard] = [:]
+    }
+    private var savedCards = SavedCards()
 
     @ObservationIgnored private let service: (any FriendService)?
     /// 登録を失うとコードも相手も失うので、書き終わりを待てるファイルに置く
     @ObservationIgnored private let file: URL
+    /// 写真は、失っても取り直せるので分けて置く
+    @ObservationIgnored private let cardFile: URL
     @ObservationIgnored private var isCollecting = false
 
     init(service: (any FriendService)?, directory: URL) {
         self.service = service
         file = directory.appending(path: "friends.json")
         saved = (try? JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))) ?? Saved()
+        cardFile = directory.appending(path: "cards.json")
+        savedCards = (try? JSONDecoder().decode(SavedCards.self, from: Data(contentsOf: cardFile))) ?? SavedCards()
+        cards = savedCards.friends
     }
 
     var isAvailable: Bool { service != nil }
@@ -70,6 +85,39 @@ final class FriendStore {
         try await available().rename(to: name, for: friends)
     }
 
+    /// プロフィールの画面の内容をまとめて保存する。登録がまだなら、ここで登録する
+    /// - Parameter handle: 空なら、ユーザー ID は今のまま
+    func saveProfile(name: String, handle input: String, isListed: Bool, card: ProfileCard) async throws {
+        let service = try available(), name = try valid(name)
+        // 途中まで保存されないように、形は先に確かめる
+        let handle = UserID.normalize(input)
+        guard handle != nil || UserID.query(input).isEmpty else { throw FriendError.invalidHandle }
+        guard (card.bio ?? "").unicodeScalars.count <= ProfileCard.bioLimit else { throw FriendError.invalidBio }
+        if profile == nil { try await join(name: name) }
+        let isRenamed = profile?.name != name
+        try await publish {
+            $0.name = name
+            if let handle { $0.handle = handle }
+            if $0.handle != nil { $0.isListed = isListed }
+        }
+        if isRenamed {
+            // 追加してくれたばかりの人にも、新しい名前が届くように
+            try await refresh()
+            try await service.rename(to: name, for: friends)
+        }
+        guard card != myCard else { return }
+        try await service.publish(card)
+        try saveCards { $0.mine = card }
+    }
+
+    /// 写真とひとことを取りに行く。飾りなので、取れなくても知らせない
+    func loadCards(for ids: [String]) async {
+        guard let service, !ids.isEmpty, let loaded = try? await service.cards(of: ids) else { return }
+        for id in ids { cards[id] = loaded[id] }
+        let known = Set(friends.map(\.id))
+        try? saveCards { $0.friends = cards.filter { known.contains($0.key) } }
+    }
+
     /// ユーザー ID を決める。前の ID は、ほかの人が使えるようになる
     func setHandle(_ input: String, isListed: Bool) async throws {
         guard let handle = UserID.normalize(input) else { throw FriendError.invalidHandle }
@@ -96,7 +144,9 @@ final class FriendStore {
     func restore() async throws {
         let service = try available()
         if let remote = try await service.profile() {
+            let card = try? await service.myCard()
             try save { $0.profile = remote }
+            if let card { try saveCards { $0.mine = card } }
             try await refresh()
         } else if let profile {
             // 設定をサーバーに置く前の版で登録した人
@@ -107,6 +157,8 @@ final class FriendStore {
     /// 端末に残した内容だけを消す
     func forget() throws {
         try save { $0 = Saved() }
+        try saveCards { $0 = SavedCards() }
+        cards = [:]
         requests = []
         sentRequests = []
     }
@@ -243,12 +295,23 @@ final class FriendStore {
         try save { $0.friends = friends.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } }
     }
 
+    private func saveCards(_ change: (inout SavedCards) -> Void) throws {
+        var updated = savedCards
+        change(&updated)
+        try write(updated, to: cardFile)
+        savedCards = updated
+    }
+
+    private func write(_ value: some Encodable, to file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(value).write(to: file, options: .atomic)
+    }
+
     /// 保存できたときだけ画面の状態を変える
     private func save(_ change: (inout Saved) -> Void) throws {
         var updated = saved
         change(&updated)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        try write(updated, to: file)
         saved = updated
     }
 }

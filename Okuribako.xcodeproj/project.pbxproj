@@ -20,6 +20,7 @@
 		233DB713B076539CF22F04EF /* Box.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE3B9025C45FBE3D665DB291 /* Box.swift */; };
 		2428D5C891BBDD2291D8964D /* FriendService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668389676CF8654FE29EBA00 /* FriendService.swift */; };
 		278CDD79A22DB578FA36EF91 /* FriendStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2C5684BCC783A028E512472 /* FriendStoreTests.swift */; };
+		2A7C15727E4AF7DD8FCAA781 /* QRCodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A0BDB68192051CCE71A32A /* QRCodeTests.swift */; };
 		30416E1C2AE69614EE8CB0B5 /* ImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */; };
 		31616A555EE8B29D9AF2B657 /* GiftBoxScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 931E5D578511B02E3B117627 /* GiftBoxScene.swift */; };
 		32129E5AFECA6F8134FC4FC1 /* BoxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74442E855B2302A458BE0458 /* BoxTests.swift */; };
@@ -28,6 +29,7 @@
 		39E096802C4554E8E6F2B0F4 /* SaveCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA3194C65FBF818F6DA39DF /* SaveCardView.swift */; };
 		3FCDB4E58BBD8373E0E65F2A /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE19AD4FCCE080A8F37EFCD6 /* WidgetSnapshot.swift */; };
 		4243CD12E5036398653784B9 /* UserMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90475B139AF1ADBE44FFD395 /* UserMessage.swift */; };
+		4991C516962868228971F318 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E7FD25E276471838C899F94 /* AvatarView.swift */; };
 		4A4B9A0EA46E1B35E0535C45 /* BoxFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFF4CF51E78236634FE35C9F /* BoxFlowTests.swift */; };
 		4D6863CC6067F848802F17D8 /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5408A8FA06CD78571F08A054 /* WidgetTests.swift */; };
 		4DA3F12FE4508F0E2F86C265 /* OpenBoxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F6EB08C074A0F9EAE06487C /* OpenBoxView.swift */; };
@@ -79,6 +81,7 @@
 		C68F0332998FE9A4C5BD046B /* SendBoxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FF8245B077A359F9810980B /* SendBoxView.swift */; };
 		C876CC15522735E14AAB3795 /* ShareCodeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8245AC5FB18FD4F127340246 /* ShareCodeTests.swift */; };
 		CAA9299DDD53B252F8D418C0 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936787A689D68C8111326C77 /* FriendsView.swift */; };
+		CFD9232676448E3A32BDD549 /* QRCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29C97C5524C997CDFC1A795 /* QRCode.swift */; };
 		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
 		DCA008B35CA9BA457C3DAF20 /* GiftNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */; };
 		DE03C37F28C2643444D7D02A /* GiftStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738AD944DAE195D8B2A40D3A /* GiftStage.swift */; };
@@ -137,8 +140,10 @@
 		0BA3194C65FBF818F6DA39DF /* SaveCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveCardView.swift; sourceTree = "<group>"; };
 		0D1ADE9FD1322A2C0EBC8F79 /* CreateBoxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateBoxView.swift; sourceTree = "<group>"; };
 		0D32B7DA42D9752FF4B15047 /* LetterImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterImage.swift; sourceTree = "<group>"; };
+		0E7FD25E276471838C899F94 /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
 		10823C7DA67FF8FE0BF7C4B8 /* EmulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmulatorTests.swift; sourceTree = "<group>"; };
 		11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RibbonPathTests.swift; sourceTree = "<group>"; };
+		16A0BDB68192051CCE71A32A /* QRCodeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCodeTests.swift; sourceTree = "<group>"; };
 		1780105252106C193753B086 /* EffectView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectView.swift; sourceTree = "<group>"; };
 		2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftNotifier.swift; sourceTree = "<group>"; };
 		27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseBootstrapTests.swift; sourceTree = "<group>"; };
@@ -192,6 +197,7 @@
 		BCF8906D3902DCB8F0E4DDD0 /* BoxCarouselView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxCarouselView.swift; sourceTree = "<group>"; };
 		BF41CEB3986086BBFB6441A9 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
 		C10037E1BFBD6B1394698EA4 /* MemoryCloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryCloud.swift; sourceTree = "<group>"; };
+		C29C97C5524C997CDFC1A795 /* QRCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRCode.swift; sourceTree = "<group>"; };
 		C5855C137092A86C5055CB00 /* OkuribakoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoApp.swift; sourceTree = "<group>"; };
 		CA1E174F7A62B6D21FF87A1D /* GiftNotifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GiftNotifierTests.swift; sourceTree = "<group>"; };
 		CB44946F4654046A5FDC67A4 /* AccountFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountFlowTests.swift; sourceTree = "<group>"; };
@@ -254,6 +260,7 @@
 				B1AA0912C0CC6D83570EC09B /* MemoryFlightTests.swift */,
 				E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */,
 				4F89C90F7427C50CE76BD244 /* OpeningSequenceTests.swift */,
+				16A0BDB68192051CCE71A32A /* QRCodeTests.swift */,
 				11313EA65AB041D0D84B6CA6 /* RibbonPathTests.swift */,
 				8245AC5FB18FD4F127340246 /* ShareCodeTests.swift */,
 				D8EEF684A7C14CA1FE313DB5 /* TestSupport.swift */,
@@ -309,6 +316,7 @@
 				2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */,
 				8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */,
 				0D32B7DA42D9752FF4B15047 /* LetterImage.swift */,
+				C29C97C5524C997CDFC1A795 /* QRCode.swift */,
 				B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */,
 				A87E36B749CAD058C8DF8D7D /* SignInFlow.swift */,
 			);
@@ -319,6 +327,7 @@
 			isa = PBXGroup;
 			children = (
 				3EE1A50A92E21340CC1A7ADB /* ActionRunner.swift */,
+				0E7FD25E276471838C899F94 /* AvatarView.swift */,
 				332A3D986D135CDB10DDF4F1 /* BoxCardView.swift */,
 				BCF8906D3902DCB8F0E4DDD0 /* BoxCarouselView.swift */,
 				0D1ADE9FD1322A2C0EBC8F79 /* CreateBoxView.swift */,
@@ -600,6 +609,7 @@
 				5331AE16196354C009492E81 /* AccountService.swift in Sources */,
 				F6A1A692D601D8DACDB96EEE /* AccountStore.swift in Sources */,
 				72D26AB72F2BAF99D76377BE /* ActionRunner.swift in Sources */,
+				4991C516962868228971F318 /* AvatarView.swift in Sources */,
 				4EBA61589E8C25064E67E194 /* Box.swift in Sources */,
 				8015DFA487560385BC8CE7BB /* BoxCardView.swift in Sources */,
 				504B4ECE2012861498CCC65D /* BoxCarouselView.swift in Sources */,
@@ -634,6 +644,7 @@
 				4DA3F12FE4508F0E2F86C265 /* OpenBoxView.swift in Sources */,
 				606C963DC8D4A74412A38354 /* OpeningSequence.swift in Sources */,
 				88CA434E431A676F360D73AA /* ProfileSections.swift in Sources */,
+				CFD9232676448E3A32BDD549 /* QRCode.swift in Sources */,
 				DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */,
 				8FD9687F5DBE6D6418BA958A /* RibbonMesh.swift in Sources */,
 				B801D939E98CDE0F4CECADAA /* RibbonPath.swift in Sources */,
@@ -694,6 +705,7 @@
 				7B4545737BBBD5DD3962A77D /* MemoryFlightTests.swift in Sources */,
 				C62094482F7326E8DF4FB910 /* OkuribakoFileTests.swift in Sources */,
 				832FB1970C8B5F1EF3404C03 /* OpeningSequenceTests.swift in Sources */,
+				2A7C15727E4AF7DD8FCAA781 /* QRCodeTests.swift in Sources */,
 				A5B65BD50167A780DBC11946 /* RibbonPathTests.swift in Sources */,
 				C876CC15522735E14AAB3795 /* ShareCodeTests.swift in Sources */,
 				69133703EC2FA5702820AB25 /* TestSupport.swift in Sources */,

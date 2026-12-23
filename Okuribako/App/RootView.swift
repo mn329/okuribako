@@ -4,9 +4,16 @@ import SwiftUI
 struct RootView: View {
     private enum AppTab { case received, created, friends, settings }
 
-    private enum SheetKind: String, Identifiable {
-        case create, receive
-        var id: Self { self }
+    private enum SheetKind: Identifiable {
+        case create(for: Friend?), receive, send(Box, to: Friend)
+
+        var id: String {
+            switch self {
+            case .create: "create"
+            case .receive: "receive"
+            case .send: "send"
+            }
+        }
     }
 
     @Environment(BoxStore.self) private var store
@@ -18,6 +25,8 @@ struct RootView: View {
 
     @State private var tab = AppTab.received
     @State private var sheet: SheetKind?
+    /// 贈る相手を決めて作った箱。作る画面が閉じきってから、送る画面を出す
+    @State private var gift: (box: Box, friend: Friend)?
     @State private var notice: String?
     @State private var newBoxID: Box.ID?
     /// リンクで届いた、相手のフレンドコード
@@ -33,7 +42,7 @@ struct RootView: View {
             }
             if friends.isAvailable {
                 Tab("フレンド", systemImage: "person.2.fill", value: .friends) {
-                    FriendsView(invitation: $invitation)
+                    FriendsView(invitation: $invitation) { sheet = .create(for: $0) }
                 }
                 .badge(friends.requests.count)
             }
@@ -53,11 +62,17 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.light)
-        .sheet(item: $sheet) { kind in
+        .sheet(item: $sheet, onDismiss: sendGift) { kind in
             switch kind {
             // 書いている途中に箱が届いても、結果が見えるようにする
-            case .create: CreateBoxView { tab = .created }.overlay(alignment: .top) { noticeView }
+            case .create(let friend):
+                CreateBoxView(recipient: friend) { box in
+                    tab = .created
+                    gift = friend.map { (box, $0) }
+                }
+                .overlay(alignment: .top) { noticeView }
             case .receive: ReceiveView(onReceived: announce)
+            case .send(let box, let friend): SendBoxView(box: box, recipient: friend)
             }
         }
         .onOpenURL(perform: open)
@@ -91,7 +106,13 @@ struct RootView: View {
     }
 
     private func carousel(_ origin: BoxOrigin) -> some View {
-        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create }, onReceive: { sheet = .receive })
+        BoxCarouselView(origin: origin, newBoxID: newBoxID, onCreate: { sheet = .create(for: nil) }, onReceive: { sheet = .receive })
+    }
+
+    private func sendGift() {
+        guard let gift else { return }
+        self.gift = nil
+        sheet = .send(gift.box, to: gift.friend)
     }
 
     @ViewBuilder
@@ -123,12 +144,12 @@ struct RootView: View {
         if let code = ShareCode.friendCode(from: url), friends.isAvailable {
             invitation = code
             // 書きかけの箱は閉じない。閉じたあとにフレンドの画面が見える
-            if sheet == .receive { sheet = nil }
+            if case .receive = sheet { sheet = nil }
             tab = .friends
             return
         }
         // 書きかけの箱は閉じない
-        if sheet == .receive { sheet = nil }
+        if case .receive = sheet { sheet = nil }
         Task {
             do {
                 if url.isFileURL {

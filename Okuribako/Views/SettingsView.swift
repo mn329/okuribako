@@ -29,7 +29,7 @@ private struct NotificationSection: View {
     }
 }
 
-/// 名前・アカウント・ユーザー ID と、チュートリアルの見直し
+/// プロフィール・アカウント・通知と、チュートリアルの見直し
 struct SettingsView: View {
     @Environment(\.authorizationController) private var authorizationController
     @Environment(FriendStore.self) private var friends
@@ -42,9 +42,16 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 if account.isAvailable {
-                    NameSection(runner: runner)
+                    Section("プロフィール") {
+                        NavigationLink { ProfileEditView() } label: {
+                            if let profile = friends.profile {
+                                PersonRow(name: profile.name, card: friends.myCard, detail: profile.handle.map { "@\($0)" })
+                            } else {
+                                Label("プロフィールを作る", systemImage: "person.crop.circle.badge.plus")
+                            }
+                        }
+                    }
                     AccountSection(runner: runner)
-                    if account.isSignedIn && friends.profile != nil { UserIDSection(runner: runner) }
                 }
                 if account.isAvailable { NotificationSection() }
                 Section { Button("チュートリアルを見る", systemImage: "questionmark.circle") { isShowingTutorial = true } }
@@ -66,7 +73,7 @@ struct SettingsView: View {
         .confirmationDialog("アカウントを削除しますか？", isPresented: $isDeleting, titleVisibility: .visible) {
             Button("本人確認をして削除", role: .destructive) { delete() }
         } message: {
-            Text("名前、ユーザーID、フレンド、ログイン情報をサーバーから消します。元に戻せません。\n送った箱はサーバーに残り、あとから消せなくなります。消したい箱は、先に一覧から削除してください。")
+            Text("プロフィール、ユーザーID、フレンド、ログイン情報をサーバーから消します。元に戻せません。\n送った箱はサーバーに残り、あとから消せなくなります。消したい箱は、先に一覧から削除してください。")
         }
     }
 

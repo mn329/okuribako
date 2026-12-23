@@ -47,6 +47,13 @@ struct ImageProcessorTests {
         #expect(day == DateComponents(year: 2019, month: 8, day: 3))
     }
 
+    @Test func iconsFitInAProfile() async throws {
+        let icon = try await ImageProcessor.processIcon(try makePhoto(width: 3000, height: 2000, latitude: 35))
+        #expect(icon.count <= ImageProcessor.maxIconBytes)
+        #expect(try info(icon).width <= 360)
+        await #expect(throws: ImageProcessorError.unreadable) { try await ImageProcessor.processIcon(Data([0])) }
+    }
+
     @Test func memoryWithoutADateIsStillAccepted() async throws {
         let memory = try await ImageProcessor.processMemory(try makePhoto(width: 300, height: 200, noise: false))
         #expect(memory.takenAt == nil)

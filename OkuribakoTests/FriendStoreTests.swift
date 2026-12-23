@@ -9,6 +9,7 @@ final class FakeFriendServer {
     var lists: [String: [String: (name: String, blocked: Bool)]] = [:]
     var inboxes: [String: [InboxItem]] = [:]
     var profiles: [String: Profile] = [:]
+    var cards: [String: ProfileCard] = [:]
     /// [届け先: [申請した人: 名前]]
     var asks: [String: [String: String]] = [:]
     var requests = 0
@@ -34,6 +35,9 @@ final class FakeFriendService: FriendService {
         if losesReply { throw DeliveryError.offline }
     }
     func profile() async throws -> Profile? { server.profiles[me] }
+    func publish(_ card: ProfileCard) async throws { server.cards[me] = card }
+    func cards(of ids: [String]) async throws -> [String: ProfileCard] { server.cards.filter { ids.contains($0.key) } }
+    func myCard() async throws -> ProfileCard { server.cards[me] ?? ProfileCard() }
     func search(_ query: String) async throws -> [FoundUser] {
         server.requests += 1
         // 索引を偽って、関係ない検索にも出てくる人がいる
@@ -83,6 +87,7 @@ final class FakeFriendService: FriendService {
     func leave(_ profile: Profile) async throws {
         server.codes[profile.code] = nil
         server.profiles[me] = nil
+        server.cards[me] = nil
         server.lists[me] = nil
     }
 }
@@ -168,6 +173,53 @@ struct FriendStoreTests {
     }
 
     /// 使わない人の端末からは、何も送らない
+    // MARK: - プロフィール
+
+    @Test func savesTheWholeProfileAtOnce() async throws {
+        let a = store(mine, me: "a"), card = ProfileCard(bio: "よろしくね", icon: Data("icon".utf8))
+        try await a.saveProfile(name: "あおい", handle: "@Aoi_1225", isListed: true, card: card)
+        #expect(a.profile?.name == "あおい" && a.profile?.handle == "aoi_1225" && a.profile?.isListed == true)
+        #expect(a.myCard == card && server.cards["a"] == card)
+        // ID を決めなくても保存でき、前に決めた ID は消えない
+        try await a.saveProfile(name: "あおちゃん", handle: "", isListed: true, card: ProfileCard())
+        #expect(a.profile?.name == "あおちゃん" && a.profile?.handle == "aoi_1225")
+        #expect(server.cards["a"] == ProfileCard())
+    }
+
+    @Test func badProfilesAreRejectedBeforeAnythingIsSent() async throws {
+        let a = store(mine, me: "a")
+        await #expect(throws: FriendError.invalidHandle) { try await a.saveProfile(name: "あおい", handle: "あ", isListed: false, card: ProfileCard()) }
+        await #expect(throws: FriendError.invalidBio) {
+            try await a.saveProfile(name: "あおい", handle: "", isListed: false, card: ProfileCard(bio: String(repeating: "あ", count: 61)))
+        }
+        #expect(server.requests == 0 && a.profile == nil)
+    }
+
+    @Test func renamingInTheProfileReachesFriends() async throws {
+        let (a, b) = try await pair()
+        try await b.saveProfile(name: "みなちゃん", handle: "", isListed: false, card: ProfileCard())
+        try await a.refresh()
+        #expect(a.friends.first?.name == "みなちゃん")
+    }
+
+    @Test func remembersFriendsCardsAndForgetsStrangers() async throws {
+        let (a, b) = try await pair()
+        let card = ProfileCard(bio: "旅が好き", icon: Data("b".utf8))
+        try await b.saveProfile(name: "みなみ", handle: "", isListed: false, card: card)
+        server.cards["stranger"] = ProfileCard(bio: "だれか")
+        await a.loadCards(for: ["b", "stranger"])
+        #expect(a.cards["b"] == card && a.cards["stranger"]?.bio == "だれか")
+        // 次に開いたときは、通信する前からフレンドの分だけ見える
+        let reopened = store(mine, me: "a")
+        #expect(reopened.cards == ["b": card])
+        // 相手が写真を消したら、こちらでも消える
+        try await b.saveProfile(name: "みなみ", handle: "", isListed: false, card: ProfileCard())
+        await a.loadCards(for: ["b"])
+        #expect(a.cards["b"] == ProfileCard())
+        try a.forget()
+        #expect(a.cards.isEmpty && store(mine, me: "a").cards.isEmpty)
+    }
+
     @Test func staysQuietUntilJoined() async throws {
         let a = store(mine, me: "a")
         #expect(try await a.collect(into: mine.makeStore(delivery: delivery)).isEmpty)

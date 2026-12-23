@@ -146,6 +146,8 @@ struct EmulatorTests {
         #expect(try await phone.signIn() == anonymous)
         // ログインした直後に取れる
         try await phone.publish(named)
+        let card = ProfileCard(bio: "よろしくね", icon: Data(repeating: 7, count: 50_000))
+        try await phone.publish(card)
 
         _ = try await other.signIn()
         await #expect(throws: AccountError.alreadyUsed) { try await otherAccount.link(google(name)) }
@@ -154,6 +156,8 @@ struct EmulatorTests {
         try await otherAccount.switchToExisting()
         #expect(try await other.signIn() == anonymous)
         #expect(try await other.profile() == named)
+        #expect(try await other.myCard() == card)
+        #expect(try await other.cards(of: [anonymous, "nobody"]) == [anonymous: card])
 
         await #expect(throws: AccountError.mismatch) { try await otherAccount.confirm(google("someone-\(name)")) }
         try await otherAccount.confirm(google(name))
@@ -161,6 +165,7 @@ struct EmulatorTests {
         try await otherAccount.deleteUser()
         #expect(otherAccount.provider == nil)
         #expect(try await other.profile() == nil)
+        #expect(try await other.cards(of: [anonymous]).isEmpty, "写真も消える")
     }
 
     @Test func findsPeopleAndWaitsForApproval() async throws {

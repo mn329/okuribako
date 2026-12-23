@@ -2,7 +2,9 @@ import PhotosUI
 import SwiftUI
 
 struct CreateBoxView: View {
-    var onSaved: () -> Void
+    /// 贈る相手が決まっているとき
+    var recipient: Friend?
+    var onSaved: (Box) -> Void
 
     static let titleLimit = 40
     static let messageLimit = 2000
@@ -99,7 +101,7 @@ struct CreateBoxView: View {
                     Section {
                         Button(action: save) { Text("この箱を保存").bold().frame(maxWidth: .infinity) }.disabled(!canSave)
                     } footer: {
-                        Text(trimmedTitle.isEmpty ? "タイトルを入れると保存できます。" : "保存したあとに、送る相手を選べます。")
+                        Text(trimmedTitle.isEmpty ? "タイトルを入れると保存できます。" : recipient == nil ? "保存したあとに、送る相手を選べます。" : "保存すると、届ける画面に進みます。")
                     }
                 }
                 .onChange(of: focus) { _, field in
@@ -112,7 +114,7 @@ struct CreateBoxView: View {
                 }
             }
             .scrollDismissesKeyboard(.immediately)
-            .navigationTitle("新しい箱")
+            .navigationTitle(recipient.map { "\($0.name)さんへの箱" } ?? "新しい箱")
             .navigationBarTitleDisplayMode(.inline)
             .warmForm()
             .toolbar {
@@ -391,9 +393,10 @@ struct CreateBoxView: View {
 
     private func save() {
         do {
-            try store.add(draftBox, photo: photo, memories: memories.map(\.jpeg))
+            let box = draftBox
+            try store.add(box, photo: photo, memories: memories.map(\.jpeg))
+            onSaved(box)
             dismiss()
-            onSaved()
         } catch {
             errorMessage = userMessage(for: error)
         }

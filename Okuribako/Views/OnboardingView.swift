@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// 初めて開いたとき。チュートリアルのあとに、名前とログインを決める（どちらも飛ばせる）
+/// 初めて開いたとき。チュートリアルのあとに、アカウントとプロフィールを作る。
+/// 箱を作って開けるだけなら要らないので、あとからでもよい
 struct OnboardingView: View {
     var onFinish: () -> Void
 
@@ -10,7 +11,7 @@ struct OnboardingView: View {
     var body: some View {
         Group {
             if isSettingUp {
-                ProfileSetupView(onFinish: onFinish)
+                AccountSetupView(onFinish: onFinish)
             } else {
                 // サーバーを使えないときは、決めることが無い
                 TutorialView { if account.isAvailable { withAnimation { isSettingUp = true } } else { onFinish() } }
@@ -113,30 +114,67 @@ struct TutorialView: View {
     }
 }
 
-private struct ProfileSetupView: View {
+/// ログイン → プロフィール。前に使ったアカウントなら、ログインだけで終わる
+private struct AccountSetupView: View {
     var onFinish: () -> Void
 
     @Environment(FriendStore.self) private var friends
     @Environment(AccountStore.self) private var account
     @State private var runner = ActionRunner()
+    @State private var isEditing = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                NameSection(runner: runner)
-                AccountSection(runner: runner)
-                if account.isSignedIn && friends.profile != nil { UserIDSection(runner: runner) }
-            }
-            .navigationTitle("ユーザー設定")
-            .navigationBarTitleDisplayMode(.inline)
-            .warmForm()
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(friends.profile == nil ? "あとで" : "完了", action: onFinish).disabled(runner.isWorking)
+        Group {
+            if isEditing { profile } else { welcome }
+        }
+        .errorAlert(runner)
+        .preferredColorScheme(.light)
+        // アプリを入れ直したときは、ログインが残っている
+        .onAppear { isEditing = account.isSignedIn }
+    }
+
+    private var welcome: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            HStack(spacing: -14) {
+                ForEach(["み", "あ", "ゆ"], id: \.self) { name in
+                    AvatarView(name: name, icon: nil, size: 72).overlay { Circle().strokeBorder(Color.paper, lineWidth: 4) }
                 }
             }
-            .errorAlert(runner)
+            Text("アカウントを作る")
+                .font(.system(.title, design: .serif, weight: .bold))
+                .padding(.top, 28)
+                .accessibilityAddTraits(.isHeader)
+            Text("友だちに見つけてもらえて、\n選ぶだけで箱を届けられます。\n機種変更しても、フレンドが残ります。")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(.secondary)
+                .lineSpacing(4)
+                .padding(.top, 12)
+            Spacer()
+            SignInButtons(runner: runner, isLarge: true) {
+                // 前の登録が戻ったら、決めることは無い
+                if friends.profile != nil { onFinish() } else { withAnimation { isEditing = true } }
+            }
+            ProgressView().opacity(runner.isWorking ? 1 : 0).padding(.vertical, 8)
+            Button("あとで登録する", action: onFinish).font(.subheadline).disabled(runner.isWorking)
         }
-        .preferredColorScheme(.light)
+        .padding(.horizontal, 32)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { Color.paper.ignoresSafeArea() }
+    }
+
+    private var profile: some View {
+        NavigationStack {
+            Form { ProfileEditor(runner: runner, saveLabel: "この内容で始める", onSaved: onFinish) }
+                .navigationTitle("プロフィール")
+                .navigationBarTitleDisplayMode(.inline)
+                .warmForm()
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(friends.profile == nil ? "あとで" : "完了", action: onFinish).disabled(runner.isWorking)
+                    }
+                }
+        }
     }
 }

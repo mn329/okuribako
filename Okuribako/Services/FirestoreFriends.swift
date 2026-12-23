@@ -58,6 +58,34 @@ extension FirestoreDelivery: FriendService {
         }
     }
 
+    func publish(_ card: ProfileCard) async throws {
+        try await run { [self] in
+            let mine = cardReference(try await signIn())
+            try await write { transaction in
+                var data: [String: Any] = [:]
+                if let bio = card.bio { data["bio"] = bio }
+                if let icon = card.icon { data["icon"] = icon }
+                transaction.setData(data, forDocument: mine)
+            }
+        }
+    }
+
+    func myCard() async throws -> ProfileCard {
+        try await run { [self] in
+            let me = try await signIn()
+            return try await card(of: me) ?? ProfileCard()
+        }
+    }
+
+    func cards(of ids: [String]) async throws -> [String: ProfileCard] {
+        try await run { [self] in
+            _ = try await signIn()
+            var cards: [String: ProfileCard] = [:]
+            for id in ids { cards[id] = try await card(of: id) }
+            return cards
+        }
+    }
+
     func rename(to name: String, for friends: [Friend]) async throws {
         try await run { [self] in
             let me = try await signIn()
@@ -164,7 +192,7 @@ extension FirestoreDelivery: FriendService {
             for handle in Set([saved, profile.handle].compactMap { $0 }) {
                 references += [firestore.collection("directory").document(handle), firestore.collection("handles").document(handle)]
             }
-            references += [person(me), firestore.collection("friendCodes").document(profile.code)]
+            references += [cardReference(me), person(me), firestore.collection("friendCodes").document(profile.code)]
             for reference in references {
                 do {
                     try await write { $0.deleteDocument(reference) }
@@ -250,6 +278,15 @@ extension FirestoreDelivery: FriendService {
 
     private func person(_ id: String) -> DocumentReference {
         firestore.collection("people").document(id)
+    }
+
+    private func cardReference(_ id: String) -> DocumentReference {
+        firestore.collection("profiles").document(id)
+    }
+
+    private func card(of id: String) async throws -> ProfileCard? {
+        let document = try await cardReference(id).getDocument(source: .server)
+        return document.data().map { ProfileCard(bio: $0["bio"] as? String, icon: $0["icon"] as? Data) }
     }
 
     private func friendReference(of owner: String, _ friend: String) -> DocumentReference {

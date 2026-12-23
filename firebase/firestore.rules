@@ -85,6 +85,20 @@ service cloud.firestore {
       allow delete: if request.auth != null && (resource == null || isOwner(resource.data));
     }
 
+    // 写真とひとこと。利用者 ID を知っている人（フレンド、申請、検索で出会った人）が見られる（一覧は不可）
+    match /profiles/{uid} {
+      function isMe() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+
+      allow get: if request.auth != null;
+      allow delete: if isMe();
+      allow create, update: if isMe()
+        && request.resource.data.keys().hasOnly(['bio', 'icon'])
+        && (!('bio' in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 60))
+        && (!('icon' in request.resource.data) || (request.resource.data.icon is bytes && request.resource.data.icon.size() <= 60000));
+    }
+
     match /people/{uid} {
       function isMe() {
         return request.auth != null && request.auth.uid == uid;

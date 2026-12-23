@@ -28,6 +28,15 @@ struct Profile: Codable, Equatable, Sendable {
     var isListed: Bool?
 }
 
+/// 写真とひとこと。名前は `Profile` にある
+struct ProfileCard: Codable, Equatable, Sendable {
+    static let bioLimit = 60
+
+    var bio: String?
+    /// 小さな JPEG。無ければ、名前の 1 文字目を出す
+    var icon: Data?
+}
+
 /// 自分で決めるユーザー ID
 enum UserID {
     static let length = 4...15
@@ -62,7 +71,7 @@ enum UserID {
 }
 
 enum FriendError: Error, Equatable {
-    case notFound, isSelf, refused, invalidName, invalidHandle, handleTaken
+    case notFound, isSelf, refused, invalidName, invalidHandle, invalidBio, handleTaken
     /// 前のアカウントで送った箱
     case notMyBox
     /// もうフレンドか、相手に外されている
@@ -75,6 +84,10 @@ protocol FriendService: Sendable {
     func publish(_ profile: Profile) async throws
     /// 別の端末で登録した内容。無ければ nil
     func profile() async throws -> Profile?
+    func publish(_ card: ProfileCard) async throws
+    func myCard() async throws -> ProfileCard
+    /// 登録が無い人の分は含まない
+    func cards(of ids: [String]) async throws -> [String: ProfileCard]
     /// フレンドの一覧に出ている自分の名前を直す
     func rename(to name: String, for friends: [Friend]) async throws
     func lookup(code: String) async throws -> Friend

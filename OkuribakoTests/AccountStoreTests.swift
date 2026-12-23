@@ -123,6 +123,33 @@ struct AccountStoreTests {
         #expect(friends.profile == Profile(name: "あおい", code: "K7QM3XPA"))
         #expect(friends.friends.count == 1)
     }
+
+    /// ユーザー ID まで入った、プロフィールを足す前の版
+    @Test func readsRegistrationsBeforeProfileCards() throws {
+        try FileManager.default.createDirectory(at: fixture.directory, withIntermediateDirectories: true)
+        let json = #"{"profile":{"name":"あおい","code":"K7QM3XPA","handle":"aoi_1225","isListed":true},"friends":[{"id":"b","name":"みなみ"}]}"#
+        try Data(json.utf8).write(to: fixture.directory.appending(path: "friends.json"))
+        let (_, friends, _) = make()
+        #expect(friends.profile == Profile(name: "あおい", code: "K7QM3XPA", handle: "aoi_1225", isListed: true))
+        #expect(friends.friends.count == 1 && friends.myCard == ProfileCard())
+    }
+
+    /// 初めて開いた端末では失うものが無いので、確認せずに前のアカウントへ入る
+    @Test func returningOnANewPhoneNeedsNoQuestion() async throws {
+        let old = FriendStore(service: FakeFriendService(server, me: "account"), directory: StoreFixture().directory)
+        try await old.saveProfile(name: "あおい", handle: "aoi_1225", isListed: true, card: ProfileCard(bio: "やあ"))
+        let (account, friends, service) = make()
+        service.existing = "account"
+        try await account.signIn(token, hasNothingToLose: true)
+        #expect(account.isSignedIn && !account.isAskingToSwitch)
+        #expect(friends.profile == old.profile && friends.myCard.bio == "やあ")
+        // 名前を登録していたら、やはり確認する
+        let (busy, named, other) = make()
+        try await named.join(name: "かり")
+        other.existing = "account"
+        try await busy.signIn(token, hasNothingToLose: true)
+        #expect(busy.isAskingToSwitch && named.profile?.name == "かり")
+    }
 }
 
 @MainActor

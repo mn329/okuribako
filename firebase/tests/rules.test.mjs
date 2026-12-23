@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 const HOUR = 3600 * 1000;
 let env, sender, receiver, stranger;
@@ -357,4 +357,21 @@ test("匿名から始めてログインした人も、ログイン済みとし�
   await assertSucceeds(deleteDoc(directoryRef(linked)));
   await assertSucceeds(setDoc(handleRef(linked), owned("receiver")));
   await assertFails(setDoc(handleRef(guest, "guest_1"), owned("guest")));
+});
+
+test("プロフィールの写真とひとことは、本人だけが書けて、一覧では集められない", async () => {
+  const profile = (db, uid) => doc(db, "profiles", uid);
+  const icon = Bytes.fromUint8Array(new Uint8Array(1000));
+  await assertSucceeds(setDoc(profile(login("sender"), "sender"), { bio: "よろしくね", icon }));
+  await assertSucceeds(setDoc(profile(login("sender"), "sender"), {}));
+  await assertSucceeds(getDoc(profile(receiver, "sender")));
+  await assertFails(getDoc(profile(stranger, "sender")));
+  await assertFails(getDocs(query(collection(receiver, "profiles"), limit(1))));
+  await assertFails(setDoc(profile(receiver, "sender"), { bio: "いたずら" }));
+  await assertFails(deleteDoc(profile(receiver, "sender")));
+  await assertFails(setDoc(profile(login("sender"), "sender"), { bio: "あ".repeat(61) }));
+  await assertFails(setDoc(profile(login("sender"), "sender"), { icon: "文字" }));
+  await assertFails(setDoc(profile(login("sender"), "sender"), { icon: Bytes.fromUint8Array(new Uint8Array(60_001)) }));
+  await assertFails(setDoc(profile(login("sender"), "sender"), { mail: "a@example.com" }));
+  await assertSucceeds(deleteDoc(profile(login("sender"), "sender")));
 });

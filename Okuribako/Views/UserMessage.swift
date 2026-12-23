@@ -21,6 +21,7 @@ func userMessage(for error: any Error) -> String {
     case FriendError.refused: "この相手には届けられません。コードを共有して送ってください。"
     case FriendError.invalidName: "名前は 1〜20 文字で入力してください。"
     case FriendError.invalidHandle: "ユーザーIDは、英小文字で始まる 4〜15 文字の英数字と _ で決めてください。"
+    case FriendError.invalidBio: "ひとことは 60 文字までです。"
     case FriendError.handleTaken: "このユーザーIDは、もう使われています。"
     case AccountError.alreadyUsed: "このアカウントは、もう使われています。"
     case FriendError.cannotRequest: "この相手には申請できません。"

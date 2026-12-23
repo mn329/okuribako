@@ -22,11 +22,13 @@ final class AccountStore {
     var isAvailable: Bool { service != nil }
     var isSignedIn: Bool { provider != nil }
 
-    func signIn(_ token: SignInToken) async throws {
+    /// - Parameter hasNothingToLose: この端末から送った箱が無い。名前の登録も無ければ、確認せずに前のアカウントへ入る
+    func signIn(_ token: SignInToken, hasNothingToLose: Bool = false) async throws {
         let service = try available()
         do {
             try await service.link(token)
         } catch AccountError.alreadyUsed {
+            if hasNothingToLose && friends.profile == nil { return try await switchToExisting() }
             isAskingToSwitch = true
             return
         }

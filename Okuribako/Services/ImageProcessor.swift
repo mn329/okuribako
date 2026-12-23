@@ -38,6 +38,8 @@ enum ImageProcessor {
     static let maxFullBytes = 500_000
     /// 6 枚あっても、手紙と一度に送れる大きさ
     static let maxMemoryBytes = 150_000
+    /// ルールの上限（60KB）より小さく
+    static let maxIconBytes = 50_000
 
     private static let logger = Logger(subsystem: "com.mn329.okuribako", category: "image")
 
@@ -50,6 +52,12 @@ enum ImageProcessor {
         let after = CGImageSourceCreateWithData(full as CFData, nil).map(describe) ?? "?"
         logger.info("\(before, privacy: .public) \(data.count) bytes -> \(after, privacy: .public) \(full.count) bytes, thumb \(thumb.count) bytes")
         return ProcessedPhoto(full: full, thumb: thumb)
+    }
+
+    /// プロフィールの丸い写真
+    @concurrent static func processIcon(_ data: Data) async throws -> Data {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw ImageProcessorError.unreadable }
+        return try shrink(source, to: maxIconBytes, steps: [(360, [0.7, 0.5]), (256, [0.5]), (200, [0.4])])
     }
 
     @concurrent static func processMemory(_ data: Data) async throws -> ProcessedMemory {

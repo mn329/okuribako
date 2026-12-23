@@ -26,12 +26,14 @@ final class FriendFlowTests: XCTestCase {
         field.typeText(name + "\n")
         shoot("friend-0-join")
         app.buttons["登録する"].tap()
-        XCTAssertTrue(app.staticTexts["friend-code"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["友だちを招待"].waitForExistence(timeout: 20))
     }
 
     private func leave() {
         app.buttons["フレンド"].firstMatch.tap()
+        app.descendants(matching: .any)["my-profile"].firstMatch.tap()
         let button = app.buttons["フレンド機能をやめる"]
+        _ = button.waitForExistence(timeout: 5)
         for _ in 0..<4 where !(button.exists && button.isHittable) { app.swipeUp() }
         button.tap()
         app.buttons["やめて情報を消す"].tap()
@@ -41,6 +43,10 @@ final class FriendFlowTests: XCTestCase {
     func testStep1ReceiverJoins() throws {
         try launch(isFirst: true)
         join(as: "Minami")
+        app.buttons["友だちを招待"].tap()
+        XCTAssertTrue(app.staticTexts["friend-code"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.images["フレンドになるための QR コード"].exists)
+        sleep(1)
         shoot("friend-1-code")
         try app.staticTexts["friend-code"].label.write(toFile: XCTUnwrap(environment["CODE_FILE"]), atomically: true, encoding: .utf8)
     }
@@ -49,11 +55,13 @@ final class FriendFlowTests: XCTestCase {
         try launch(isFirst: true)
         join(as: "Aoi")
         let code = try String(contentsOfFile: XCTUnwrap(environment["CODE_FILE"]), encoding: .utf8)
+        app.buttons["フレンドを追加"].firstMatch.tap()
         let field = app.textFields["相手のフレンドコード"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText(code.replacingOccurrences(of: "-", with: "") + "\n")
         app.buttons["フレンドに追加"].tap()
-        XCTAssertTrue(app.buttons["Minamiさんを外す"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any)["friend-Minami"].firstMatch.waitForExistence(timeout: 20))
         shoot("friend-2-added")
 
         app.tabBars.buttons["つくった"].tap()
@@ -88,7 +96,7 @@ final class FriendFlowTests: XCTestCase {
         sleep(1)
         shoot("friend-4-received")
         app.buttons["フレンド"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Aoiさんを外す"].waitForExistence(timeout: 10), "追加された側の一覧にも載る")
+        XCTAssertTrue(app.descendants(matching: .any)["friend-Aoi"].firstMatch.waitForExistence(timeout: 10), "追加された側の一覧にも載る")
         leave()
     }
 
