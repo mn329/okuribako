@@ -93,7 +93,7 @@ struct AddFriendForm: View {
         Section {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-                TextField("ユーザーIDの一部", text: $query)
+                TextField("ユーザーID", text: $query)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.asciiCapable)
