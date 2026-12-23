@@ -73,11 +73,10 @@
 | 3D の箱とリボン | RealityKit |
 | ウィジェット | WidgetKit、App Group |
 | 状態管理 | Observation（`@Observable`） |
-| 端末内の保存 | JSON と JPEG のファイル |
 | ログイン | Firebase Authentication（匿名・Apple・Google） |
 | データベース | Cloud Firestore、セキュリティルール |
 | 通知 | Cloud Functions（Node.js 22）、FCM、APNs |
-| テスト | Swift Testing、XCUITest、Firebase エミュレータ |
+| テスト | Swift Testing、XCUITest |
 | プロジェクト管理 | XcodeGen |
 
 外部のライブラリは、Firebase と Google ログインの SDK だけです。カード 1 枚の添え物としては、これでも十分に重装備です。
