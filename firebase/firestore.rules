@@ -121,6 +121,13 @@ service cloud.firestore {
         allow delete: if isMe() || (request.auth != null && request.auth.uid == from);
       }
 
+      // 通知の宛先（端末のトークン）。読むのは Cloud Functions だけ
+      match /devices/{token} {
+        allow read, delete: if isMe();
+        allow create, update: if isMe()
+          && request.resource.data.keys().hasOnly(['updatedAt']) && request.resource.data.updatedAt == request.time;
+      }
+
       // 自分が出した申請の控え
       match /sent/{to} {
         allow read, delete: if isMe();

@@ -34,10 +34,12 @@ struct ProfileEditor: View {
     }
 
     var body: some View {
+        // PhotosPicker のラベルは、画面の外からも呼ばれうる
+        let shownName = trimmedName, shownIcon = icon
         Section {
             VStack(spacing: 10) {
                 PhotosPicker(selection: $pickerItem, matching: .images) {
-                    AvatarView(name: trimmedName, icon: icon, size: 96)
+                    AvatarView(name: shownName, icon: shownIcon, size: 96)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "camera.fill")
                                 .font(.system(size: 14))
@@ -225,7 +227,7 @@ struct AccountSection: View {
                 : "ログインすると、機種変更してもプロフィールとフレンドが戻り、ユーザーIDで探せるようになります。")
         }
         .confirmationDialog("ログアウトしますか？", isPresented: $isSigningOut, titleVisibility: .visible) {
-            Button("ログアウト", role: .destructive) { runner.run { try account.signOut() } }
+            Button("ログアウト", role: .destructive) { runner.run { try await account.signOut() } }
         } message: {
             Text("箱は端末に残ります。フレンドは、もう一度ログインすると戻ります。ログアウト中は、送った箱をサーバーから消せません。")
         }

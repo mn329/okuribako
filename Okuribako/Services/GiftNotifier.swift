@@ -3,7 +3,8 @@ import Foundation
 import UserNotifications
 
 /// 閉じているあいだに届いた箱を知らせる。
-/// 送った瞬間に知らせるにはサーバーが要るので、iOS がときどき起こしてくれるときに、自分で見に行く
+/// ふだんはサーバーがすぐに知らせる（`PushReceiver`）。それが届かなかったときのために、
+/// iOS がときどき起こしてくれるときに、自分でも見に行く
 enum GiftNotifier {
     static let taskID = "com.mn329.okuribako.inbox"
 
@@ -30,7 +31,9 @@ enum GiftNotifier {
     }
 
     static func notify(senders: [String]) async {
-        for message in messages(from: senders) {
+        // サーバーからの通知が残っていれば、同じことを 2 回言わない
+        let shown = Set(await UNUserNotificationCenter.current().deliveredNotifications().map(\.request.content.title))
+        for message in messages(from: senders) where !shown.contains(message) {
             let content = UNMutableNotificationContent()
             content.title = message
             content.body = "タップして確かめましょう"

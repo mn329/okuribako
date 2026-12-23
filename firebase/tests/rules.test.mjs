@@ -1,7 +1,7 @@
 import { after, before, beforeEach, test } from "node:test";
 import { readFileSync } from "node:fs";
 import { assertFails, assertSucceeds, initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
+import { serverTimestamp, Bytes, collection, deleteDoc, doc, getDoc, getDocs, limit, query, setDoc, Timestamp, updateDoc, where, writeBatch } from "firebase/firestore";
 
 const HOUR = 3600 * 1000;
 let env, sender, receiver, stranger;
@@ -374,4 +374,17 @@ test("プロフィールの写真とひとことは、本人だけが書けて�
   await assertFails(setDoc(profile(login("sender"), "sender"), { icon: Bytes.fromUint8Array(new Uint8Array(60_001)) }));
   await assertFails(setDoc(profile(login("sender"), "sender"), { mail: "a@example.com" }));
   await assertSucceeds(deleteDoc(profile(login("sender"), "sender")));
+});
+
+test("通知の宛先は、本人だけが読み書きできる", async () => {
+  const device = (db, uid) => doc(db, "people", uid, "devices", "token");
+  await assertSucceeds(setDoc(device(login("sender"), "sender"), { updatedAt: serverTimestamp() }));
+  await assertSucceeds(getDocs(collection(login("sender"), "people", "sender", "devices")));
+  await assertFails(getDoc(device(receiver, "sender")));
+  await assertFails(getDocs(collection(receiver, "people", "sender", "devices")));
+  // 他人の通知を、自分の端末に向けさせない
+  await assertFails(setDoc(device(receiver, "sender"), { updatedAt: serverTimestamp() }));
+  await assertFails(deleteDoc(device(receiver, "sender")));
+  await assertFails(setDoc(device(login("sender"), "sender"), { updatedAt: serverTimestamp(), name: "余計な情報" }));
+  await assertSucceeds(deleteDoc(device(login("sender"), "sender")));
 });

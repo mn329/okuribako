@@ -14,7 +14,7 @@ private struct NotificationSection: View {
         } header: {
             Text("通知")
         } footer: {
-            Text("アプリを閉じていても、フレンドからの箱をお知らせします。確認のタイミングは iOS が決めるため、遅れることがあります。アプリを上にスワイプして終了すると、次に開くまで届きません。")
+            Text("アプリを閉じていても、フレンドからの箱と、フレンド申請をお知らせします。")
         }
         .task(id: scenePhase) { status = await GiftNotifier.status() }
     }

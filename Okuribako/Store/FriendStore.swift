@@ -37,6 +37,8 @@ final class FriendStore {
     @ObservationIgnored private let file: URL
     /// 写真は、失っても取り直せるので分けて置く
     @ObservationIgnored private let cardFile: URL
+    @ObservationIgnored private var deviceToken: String?
+    @ObservationIgnored private var isDeviceRegistered = false
     @ObservationIgnored private var isCollecting = false
 
     init(service: (any FriendService)?, directory: URL) {
@@ -159,6 +161,7 @@ final class FriendStore {
         try save { $0 = Saved() }
         try saveCards { $0 = SavedCards() }
         cards = [:]
+        isDeviceRegistered = false
         requests = []
         sentRequests = []
     }
@@ -196,6 +199,22 @@ final class FriendStore {
         }
         requests = incoming
         sentRequests = outgoing
+    }
+
+    /// この端末に通知が届くようにする。登録できていれば、何もしない
+    func registerDevice(_ token: String) async throws {
+        guard profile != nil, let service, !isDeviceRegistered || deviceToken != token else { return }
+        deviceToken = token
+        isDeviceRegistered = false
+        try await service.addDevice(token)
+        isDeviceRegistered = true
+    }
+
+    /// ログアウトする前に呼ぶ。通信できなくても、ログアウトは止めない
+    func unregisterDevice() async {
+        guard let deviceToken, let service else { return }
+        isDeviceRegistered = false
+        try? await service.removeDevice(deviceToken)
     }
 
     func leave() async throws {

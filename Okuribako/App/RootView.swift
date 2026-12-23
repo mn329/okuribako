@@ -4,6 +4,13 @@ import SwiftUI
 struct RootView: View {
     private enum AppTab { case received, created, friends, settings }
 
+    /// どれかが変わったら、待たずに取りに行く
+    private struct CollectTrigger: Equatable {
+        var phase: ScenePhase
+        var token: String?
+        var arrivals: Int
+    }
+
     private enum SheetKind: Identifiable {
         case create(for: Friend?), receive, send(Box, to: Friend)
 
@@ -19,6 +26,7 @@ struct RootView: View {
     @Environment(BoxStore.self) private var store
     @Environment(FriendStore.self) private var friends
     @Environment(AccountStore.self) private var account
+    @Environment(PushReceiver.self) private var push
     @Environment(\.scenePhase) private var scenePhase
     @State var isOnboarding: Bool
     var onOnboarded: () -> Void
@@ -87,10 +95,22 @@ struct RootView: View {
         }
         // 届く見込みができてから、通知の許可を求める
         .task(id: friends.profile != nil && !isOnboarding) {
-            if friends.profile != nil, !isOnboarding, asksForNotifications { await GiftNotifier.askPermission() }
+            if friends.profile != nil, !isOnboarding, asksForNotifications {
+                await GiftNotifier.askPermission()
+                push.start()
+            }
         }
-        .task(id: scenePhase) {
-            // 通知は送れないので、開いているあいだに取りに行く
+        .onChange(of: friends.profile == nil) { _, hasLeft in
+            if hasLeft { Task { await push.stop() } }
+        }
+        // 閉じているときに押された分も、ここで拾う
+        .onChange(of: push.opened, initial: true) { _, kind in
+            guard let kind else { return }
+            push.opened = nil
+            tab = kind == .request && friends.isAvailable ? .friends : .received
+        }
+        .task(id: CollectTrigger(phase: scenePhase, token: push.token, arrivals: push.arrivals)) {
+            // 通知を許可していない人にも届くように、開いているあいだは自分でも取りに行く
             while scenePhase == .active && !Task.isCancelled {
                 let isDone = await collect()
                 try? await Task.sleep(for: .seconds(isDone ? 60 : 10))
@@ -171,6 +191,7 @@ struct RootView: View {
         if OkuribakoApp.checksOnlyInBackground { return true }
         #endif
         do { try await account.restoreIfNeeded() } catch { return false }
+        if let token = push.token { try? await friends.registerDevice(token) }
         guard let senders = try? await friends.collect(into: store) else { return false }
         if let first = senders.first {
             let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"

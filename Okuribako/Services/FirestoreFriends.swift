@@ -58,6 +58,20 @@ extension FirestoreDelivery: FriendService {
         }
     }
 
+    func addDevice(_ token: String) async throws {
+        try await run { [self] in
+            let device = person(try await signIn()).collection("devices").document(token)
+            try await write { $0.setData(["updatedAt": FieldValue.serverTimestamp()], forDocument: device) }
+        }
+    }
+
+    func removeDevice(_ token: String) async throws {
+        try await run(limit: .seconds(5)) { [self] in
+            let device = person(try await signIn()).collection("devices").document(token)
+            try await write { $0.deleteDocument(device) }
+        }
+    }
+
     func publish(_ card: ProfileCard) async throws {
         try await run { [self] in
             let mine = cardReference(try await signIn())
@@ -181,11 +195,12 @@ extension FirestoreDelivery: FriendService {
             let inbox = try await person(me).collection("inbox").getDocuments(source: .server).documents
             let requests = try await person(me).collection("requests").getDocuments(source: .server).documents
             let sent = try await person(me).collection("sent").getDocuments(source: .server).documents
+            let devices = try await person(me).collection("devices").getDocuments(source: .server).documents
             for request in sent {
                 let theirs = requestReference(to: request.documentID, from: me)
                 try await write { $0.deleteDocument(theirs) }
             }
-            for reference in (friends + inbox + requests + sent).map(\.reference) { try await write { $0.deleteDocument(reference) } }
+            for reference in (friends + inbox + requests + sent + devices).map(\.reference) { try await write { $0.deleteDocument(reference) } }
             // 途中で切れてもやり直せるように、コードは最後に消す
             let saved = try await person(me).getDocument(source: .server).data()?["handle"] as? String
             var references: [DocumentReference] = []

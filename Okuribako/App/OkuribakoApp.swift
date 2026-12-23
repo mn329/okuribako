@@ -4,6 +4,7 @@ import WidgetKit
 
 @main
 struct OkuribakoApp: App {
+    @UIApplicationDelegateAdaptor private var push: PushReceiver
     @State private var store: BoxStore
     @State private var friends: FriendStore
     @State private var account: AccountStore
@@ -34,6 +35,7 @@ struct OkuribakoApp: App {
                 .environment(store)
                 .environment(friends)
                 .environment(account)
+                .environment(push)
                 #if DEBUG
                 .task {
                     // シミュレータは裏での起動に対応していないので、閉じた直後に同じ処理を動かして確かめる

@@ -148,6 +148,9 @@ struct EmulatorTests {
         try await phone.publish(named)
         let card = ProfileCard(bio: "よろしくね", icon: Data(repeating: 7, count: 50_000))
         try await phone.publish(card)
+        try await phone.addDevice("token")
+        try await phone.removeDevice("token")
+        try await phone.addDevice("token")
 
         _ = try await other.signIn()
         await #expect(throws: AccountError.alreadyUsed) { try await otherAccount.link(google(name)) }

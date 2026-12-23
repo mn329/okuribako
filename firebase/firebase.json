@@ -1,5 +1,6 @@
 {
   "firestore": { "rules": "firestore.rules", "location": "asia-northeast1" },
+  "functions": { "source": "functions" },
   "auth": { "providers": { "anonymous": true } },
   "emulators": {
     "auth": { "port": 9099 },

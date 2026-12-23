@@ -88,6 +88,9 @@ protocol FriendService: Sendable {
     func myCard() async throws -> ProfileCard
     /// 登録が無い人の分は含まない
     func cards(of ids: [String]) async throws -> [String: ProfileCard]
+    /// この端末を、通知の宛先にする
+    func addDevice(_ token: String) async throws
+    func removeDevice(_ token: String) async throws
     /// フレンドの一覧に出ている自分の名前を直す
     func rename(to name: String, for friends: [Friend]) async throws
     func lookup(code: String) async throws -> Friend

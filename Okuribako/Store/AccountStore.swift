@@ -53,8 +53,11 @@ final class AccountStore {
         try await friends.restore()
     }
 
-    func signOut() throws {
-        try available().signOut()
+    func signOut() async throws {
+        let service = try available()
+        // ログアウトすると消せなくなるので、先に外す
+        await friends.unregisterDevice()
+        try service.signOut()
         provider = nil
         try friends.forget()
     }

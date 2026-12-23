@@ -7,7 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		063E6E89AD626FAA61086F9A /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 4CD52C6BBC49101582B18EBA /* GoogleSignIn */; };
+		005EE51ECF5BEF0FA95D03E6 /* PushReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5443B38CFF54B945B89A068 /* PushReceiver.swift */; };
+		063E6E89AD626FAA61086F9A /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 73B862362F7F3219BF3DE27F /* FirebaseMessaging */; };
 		0F4891E3C98AD57B1F35A186 /* FirebaseBootstrapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27DB78BC896D98818A41A210 /* FirebaseBootstrapTests.swift */; };
 		159185FE5F076498793DF272 /* LetterPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = F99360517EC461DB4803A8C7 /* LetterPreview.swift */; };
 		18F0984A0DC2024319CBB70F /* ImageProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 530FB464DB36CD1CDB8EBD4A /* ImageProcessorTests.swift */; };
@@ -83,6 +84,7 @@
 		CAA9299DDD53B252F8D418C0 /* FriendsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 936787A689D68C8111326C77 /* FriendsView.swift */; };
 		CFD9232676448E3A32BDD549 /* QRCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = C29C97C5524C997CDFC1A795 /* QRCode.swift */; };
 		D358AC9A934F0D6371D9E1A5 /* OkuribakoFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E2EB61C19B6C6C792D70BF8 /* OkuribakoFile.swift */; };
+		D49FCF9AA85124535A1EE289 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = 4CD52C6BBC49101582B18EBA /* GoogleSignIn */; };
 		DCA008B35CA9BA457C3DAF20 /* GiftNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */; };
 		DE03C37F28C2643444D7D02A /* GiftStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738AD944DAE195D8B2A40D3A /* GiftStage.swift */; };
 		DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44282D9D45FFDB2A204DA6D /* ReceiveView.swift */; };
@@ -214,6 +216,7 @@
 		DB8FCDACE62D93409BA1619E /* BoxTemplateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxTemplateTests.swift; sourceTree = "<group>"; };
 		DDDBC2F59E71CD4D0EF24B0C /* LetterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LetterView.swift; sourceTree = "<group>"; };
 		DFF4CF51E78236634FE35C9F /* BoxFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxFlowTests.swift; sourceTree = "<group>"; };
+		E5443B38CFF54B945B89A068 /* PushReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushReceiver.swift; sourceTree = "<group>"; };
 		E5D4CF89131F32DD78654468 /* OkuribakoFileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OkuribakoFileTests.swift; sourceTree = "<group>"; };
 		E5E323FCDE31119D8C8BCE86 /* EffectField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EffectField.swift; sourceTree = "<group>"; };
 		E802DA8DF9E8B3FAA7EC7DF3 /* FirebaseAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAccount.swift; sourceTree = "<group>"; };
@@ -233,7 +236,8 @@
 			files = (
 				818EC6959B9EE52AA1EAD785 /* FirebaseAuth in Frameworks */,
 				C5A4CC215275B31F5D554147 /* FirebaseFirestore in Frameworks */,
-				063E6E89AD626FAA61086F9A /* GoogleSignIn in Frameworks */,
+				063E6E89AD626FAA61086F9A /* FirebaseMessaging in Frameworks */,
+				D49FCF9AA85124535A1EE289 /* GoogleSignIn in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -316,6 +320,7 @@
 				2068B03E800DA17DC1E4C9C9 /* GiftNotifier.swift */,
 				8363F31BC5431A95ADAD4816 /* ImageProcessor.swift */,
 				0D32B7DA42D9752FF4B15047 /* LetterImage.swift */,
+				E5443B38CFF54B945B89A068 /* PushReceiver.swift */,
 				C29C97C5524C997CDFC1A795 /* QRCode.swift */,
 				B03AE4B083AF76D1FB98C1DB /* ShareCode.swift */,
 				A87E36B749CAD058C8DF8D7D /* SignInFlow.swift */,
@@ -477,6 +482,7 @@
 			packageProductDependencies = (
 				1544AEB0470B5C7F52EC270C /* FirebaseAuth */,
 				435436A77048ABF37CBC7B6E /* FirebaseFirestore */,
+				73B862362F7F3219BF3DE27F /* FirebaseMessaging */,
 				4CD52C6BBC49101582B18EBA /* GoogleSignIn */,
 			);
 			productName = Okuribako;
@@ -644,6 +650,7 @@
 				4DA3F12FE4508F0E2F86C265 /* OpenBoxView.swift in Sources */,
 				606C963DC8D4A74412A38354 /* OpeningSequence.swift in Sources */,
 				88CA434E431A676F360D73AA /* ProfileSections.swift in Sources */,
+				005EE51ECF5BEF0FA95D03E6 /* PushReceiver.swift in Sources */,
 				CFD9232676448E3A32BDD549 /* QRCode.swift in Sources */,
 				DFB3531C0EE2E2342DAD8EE6 /* ReceiveView.swift in Sources */,
 				8FD9687F5DBE6D6418BA958A /* RibbonMesh.swift in Sources */,
@@ -1086,6 +1093,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 158AF17685B21A0DCEFA9602 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
 			productName = GoogleSignIn;
+		};
+		73B862362F7F3219BF3DE27F /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 291CED239BE872702577B3DE /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

@@ -12,6 +12,8 @@ final class FakeFriendServer {
     var cards: [String: ProfileCard] = [:]
     /// [届け先: [申請した人: 名前]]
     var asks: [String: [String: String]] = [:]
+    /// [利用者: 通知の宛先]
+    var devices: [String: Set<String>] = [:]
     var requests = 0
 }
 
@@ -20,6 +22,7 @@ final class FakeFriendService: FriendService {
     let server: FakeFriendServer
     var me: String
     var losesReply = false
+    var isOffline = false
 
     init(_ server: FakeFriendServer, me: String) {
         self.server = server
@@ -35,6 +38,15 @@ final class FakeFriendService: FriendService {
         if losesReply { throw DeliveryError.offline }
     }
     func profile() async throws -> Profile? { server.profiles[me] }
+    func addDevice(_ token: String) async throws {
+        if isOffline { throw DeliveryError.offline }
+        server.requests += 1
+        server.devices[me, default: []].insert(token)
+    }
+    func removeDevice(_ token: String) async throws {
+        if isOffline { throw DeliveryError.offline }
+        server.devices[me]?.remove(token)
+    }
     func publish(_ card: ProfileCard) async throws { server.cards[me] = card }
     func cards(of ids: [String]) async throws -> [String: ProfileCard] { server.cards.filter { ids.contains($0.key) } }
     func myCard() async throws -> ProfileCard { server.cards[me] ?? ProfileCard() }
@@ -88,6 +100,7 @@ final class FakeFriendService: FriendService {
         server.codes[profile.code] = nil
         server.profiles[me] = nil
         server.cards[me] = nil
+        server.devices[me] = nil
         server.lists[me] = nil
     }
 }
@@ -218,6 +231,33 @@ struct FriendStoreTests {
         #expect(a.cards["b"] == ProfileCard())
         try a.forget()
         #expect(a.cards.isEmpty && store(mine, me: "a").cards.isEmpty)
+    }
+
+    // MARK: - 通知の宛先
+
+    @Test func registersTheDeviceOnceAfterJoining() async throws {
+        let a = store(mine, me: "a")
+        try await a.registerDevice("token")
+        #expect(server.devices.isEmpty, "登録するまでは、届くものが無い")
+        try await a.join(name: "あおい")
+        try await a.registerDevice("token")
+        let requests = server.requests
+        try await a.registerDevice("token")
+        #expect(server.devices["a"] == ["token"] && server.requests == requests)
+        // 宛先が変わったら登録し直す
+        try await a.registerDevice("new")
+        #expect(server.devices["a"]?.contains("new") == true)
+    }
+
+    @Test func rejoiningRegistersTheDeviceAgain() async throws {
+        let a = store(mine, me: "a")
+        try await a.join(name: "あおい")
+        try await a.registerDevice("token")
+        try await a.leave()
+        #expect(server.devices["a"] == nil)
+        try await a.join(name: "あおい")
+        try await a.registerDevice("token")
+        #expect(server.devices["a"] == ["token"])
     }
 
     @Test func staysQuietUntilJoined() async throws {

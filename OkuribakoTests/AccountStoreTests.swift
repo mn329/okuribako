@@ -96,9 +96,22 @@ struct AccountStoreTests {
         let (account, friends, _) = make()
         try await friends.join(name: "あおい")
         try await account.signIn(token)
-        try account.signOut()
+        try await friends.registerDevice("token")
+        await #expect(throws: Never.self) { try await account.signOut() }
         #expect(friends.profile == nil && !account.isSignedIn)
         #expect(server.profiles.count == 1)
+        // 次にこの端末を使う人へ、前の人の通知を出さない
+        #expect(server.devices["phone"]?.isEmpty == true)
+    }
+
+    @Test func canSignOutWithoutAConnection() async throws {
+        let (account, friends, service) = make()
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        service.friends.isOffline = true
+        try? await friends.registerDevice("token")
+        try await account.signOut()
+        #expect(friends.profile == nil && !account.isSignedIn)
     }
 
     @Test func deletingNeedsTheSameAccount() async throws {

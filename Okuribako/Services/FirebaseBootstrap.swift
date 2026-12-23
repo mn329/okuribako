@@ -33,7 +33,8 @@ enum FirebaseBootstrap {
     @MainActor static func emulator(name: String = "emulator", authPort: Int = 9099, firestorePort: Int = 8080) -> FirestoreDelivery {
         let options = FirebaseOptions(googleAppID: "1:1234567890:ios:0123456789abcdef", gcmSenderID: "1234567890")
         options.projectID = "demo-okuribako"
-        options.apiKey = "emulator"
+        // 使われない値だが、形（A で始まる 39 文字）が違うと Firebase が落とす
+        options.apiKey = "A" + String(repeating: "0", count: 38)
         FirebaseApp.configure(name: name, options: options)
         let app = FirebaseApp.app(name: name)!
         let auth = Auth.auth(app: app)

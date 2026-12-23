@@ -32,6 +32,8 @@ targets:
         product: FirebaseAuth
       - package: Firebase
         product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseMessaging
       - package: GoogleSignIn
         product: GoogleSignIn
       - target: OkuribakoWidget
@@ -40,6 +42,7 @@ targets:
       properties:
         com.apple.security.application-groups: [group.com.mn329.okuribako]
         com.apple.developer.applesignin: [Default]
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mn329.okuribako
@@ -55,8 +58,12 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # 使う暗号は、通信（HTTPS）とログインのための標準のものだけ
+        ITSAppUsesNonExemptEncryption: false
         UIUserInterfaceStyle: Light
         UIBackgroundModes: [fetch]
+        # 通知の受け取りは PushReceiver に書く
+        FirebaseAppDelegateProxyEnabled: false
         BGTaskSchedulerPermittedIdentifiers: [com.mn329.okuribako.inbox]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         LSSupportsOpeningDocumentsInPlace: false
