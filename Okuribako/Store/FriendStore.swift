@@ -132,19 +132,6 @@ final class FriendStore {
         try? saveCards { $0.friends = cards.filter { known.contains($0.key) } }
     }
 
-    /// ユーザー ID を決める。前の ID は、ほかの人が使えるようになる
-    func setHandle(_ input: String, isListed: Bool) async throws {
-        guard let handle = UserID.normalize(input) else { throw FriendError.invalidHandle }
-        try await publish {
-            $0.handle = handle
-            $0.isListed = isListed
-        }
-    }
-
-    func setListed(_ isListed: Bool) async throws {
-        try await publish { $0.isListed = isListed }
-    }
-
     private func publish(_ change: (inout Profile) -> Void) async throws {
         guard let old = profile else { throw DeliveryError.unavailable }
         var new = old

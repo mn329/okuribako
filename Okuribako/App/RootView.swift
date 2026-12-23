@@ -1,4 +1,3 @@
-import GoogleSignIn
 import SwiftUI
 
 struct RootView: View {
@@ -152,7 +151,7 @@ struct RootView: View {
     /// 届いたファイルか、`okuribako://receive/…` のリンク
     private func open(_ url: URL) {
         // Google のログイン画面から戻ってきた
-        if GIDSignIn.sharedInstance.handle(url) { return }
+        if SignInFlow.handle(url) { return }
         if let id = BoxLink.id(from: url) {
             // ウィジェットから。もう消した箱なら、一覧を開くだけ
             guard let box = store.boxes.first(where: { $0.id == id }) else { return }

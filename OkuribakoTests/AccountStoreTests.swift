@@ -2,6 +2,13 @@ import Foundation
 import Testing
 @testable import Okuribako
 
+/// ユーザー ID だけを変える。空なら今のまま
+private extension FriendStore {
+    func setHandle(_ handle: String, isListed: Bool) async throws {
+        try await saveProfile(name: profile?.name ?? "", handle: handle, isListed: isListed, card: myCard)
+    }
+}
+
 @MainActor
 final class FakeAccountService: AccountService {
     let friends: FakeFriendService
@@ -207,7 +214,7 @@ struct SearchTests {
         let me = try await store("me"), a = try await store("a", "minami_1225")
         await #expect(throws: FriendError.handleTaken) { try await me.setHandle("Minami_1225", isListed: true) }
         #expect(me.profile?.handle == nil)
-        try await a.setListed(false)
+        try await a.setHandle("", isListed: false)
         #expect(try await me.search("minami").isEmpty)
     }
 

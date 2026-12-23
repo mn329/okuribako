@@ -45,7 +45,7 @@ struct CreateBoxView: View {
                     }
                     .listRowBackground(Color.clear)
 
-                    Section("テンプレート") { templatePicker }
+                    Section("テンプレート") { TemplatePicker(draft: $draft, template: $template) }
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
 
@@ -74,24 +74,18 @@ struct CreateBoxView: View {
                     }
 
                     Section {
-                        photoRow
-                        memoryRow
+                        MainPhotoRow(item: $pickerItem, photo: $photo, isLoading: isLoadingPhoto)
+                        MemoryRow(items: $memoryItems, memories: $memories, isLoading: isLoadingMemories)
                     } header: {
                         Text("写真（なくても作れます）")
                     } footer: {
                         Text("思い出の写真は、箱を開けたときに古い順に浮かびます。")
                     }
 
-                    Section("箱の色") { colorPicker }
+                    Section("箱の色") { BoxColorPicker(color: $draft.color) }
 
                     Section {
-                        letterSample
-                        paperPicker
-                        Picker("書体", selection: $draft.letter.font) {
-                            ForEach(LetterFont.allCases, id: \.self) { Text($0.name) }
-                        }
-                        .pickerStyle(.segmented)
-                        effectPicker
+                        LetterDesigner(title: trimmedTitle, message: draft.message, letter: $draft.letter) { isPreviewing = true }
                     } header: {
                         Text("開けたあとのカード")
                     } footer: {
@@ -159,181 +153,6 @@ struct CreateBoxView: View {
             .animation(.default, value: draft.openDate)
     }
 
-    private var templatePicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(BoxTemplate.all) { option in
-                    Button {
-                        withAnimation {
-                            draft = option.apply(to: draft, replacing: template, now: .now, calendar: .current)
-                            template = option
-                        }
-                    } label: {
-                        chip(option.name, symbol: option.symbol, isSelected: option == template)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(option == template ? .isSelected : [])
-                }
-            }
-            .padding(.horizontal, 4)
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-    }
-
-    private func chip(_ name: String, symbol: String, isSelected: Bool) -> some View {
-        Label(name, systemImage: symbol)
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .foregroundStyle(isSelected ? .white : .primary)
-            .background(isSelected ? Color.brand : .white, in: .capsule)
-            .overlay { Capsule().strokeBorder(.primary.opacity(isSelected ? 0 : 0.12)) }
-    }
-
-    // MARK: - 開けたあとのカード
-
-    private var letterSample: some View {
-        Button { isPreviewing = true } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(trimmedTitle.isEmpty ? "タイトル" : trimmedTitle).font(draft.letter.font.title).lineLimit(1)
-                Text(draft.message.isEmpty ? "ここにメッセージが入ります。" : draft.message)
-                    .font(draft.letter.font.body)
-                    .lineLimit(2, reservesSpace: true)
-            }
-            .multilineTextAlignment(.leading)
-            .foregroundStyle(draft.letter.paper.ink)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .background(draft.letter.paper.color)
-            .overlay { EffectView(effect: draft.letter.effect, isOnLight: !draft.letter.paper.isDark, head: 5).id(draft.letter.effect) }
-            .clipShape(.rect(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("開けたあとのカードを見る")
-        .accessibilityIdentifier("letter-sample")
-    }
-
-    private var paperPicker: some View {
-        HStack {
-            ForEach(LetterPaper.allCases, id: \.self) { option in
-                let isSelected = option == draft.letter.paper
-                Button { draft.letter.paper = option } label: {
-                    VStack(spacing: 6) {
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(option.color)
-                            .strokeBorder(option.desk, lineWidth: 4)
-                            .frame(width: 38, height: 48)
-                            .padding(4)
-                            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.brand, lineWidth: isSelected ? 2.5 : 0) }
-                        Text(option.name).font(.caption2).foregroundStyle(isSelected ? .primary : .secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("便箋 \(option.name)")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private var effectPicker: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(OpeningEffect.allCases, id: \.self) { option in
-                    let isSelected = option == draft.letter.effect
-                    Button { draft.letter.effect = option } label: {
-                        chip(option.name, symbol: option.symbol, isSelected: isSelected)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("演出 \(option.name)")
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-    }
-
-    @ViewBuilder
-    private var photoRow: some View {
-        let isLoading = isLoadingPhoto, hasPhoto = photo != nil
-        PhotosPicker(selection: $pickerItem, matching: .images) {
-            HStack {
-                Text("メインの写真").foregroundStyle(Color.primary)
-                Spacer()
-                if isLoading {
-                    ProgressView()
-                } else {
-                    Text(hasPhoto ? "変更" : "選択")
-                }
-            }
-        }
-        .accessibilityIdentifier("photo-picker")
-        if let photo, let image = UIImage(data: photo.thumb) {
-            HStack {
-                PhotoTile(image: image, name: "メインの写真") {
-                    pickerItem = nil
-                    self.photo = nil
-                }
-                .frame(width: 140)
-                Spacer()
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var memoryRow: some View {
-        let isLoading = isLoadingMemories, count = memories.count
-        PhotosPicker(selection: $memoryItems, maxSelectionCount: BoxContent.maxMemories, selectionBehavior: .ordered, matching: .images) {
-            HStack {
-                Text("思い出の写真").foregroundStyle(Color.primary)
-                Spacer()
-                if isLoading {
-                    ProgressView()
-                } else {
-                    Text(count == 0 ? "\(BoxContent.maxMemories)枚まで" : "\(count) / \(BoxContent.maxMemories)枚")
-                }
-            }
-        }
-        .accessibilityIdentifier("memory-picker")
-        if !memories.isEmpty {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                ForEach(Array(memories.enumerated()), id: \.element.id) { index, memory in
-                    PhotoTile(image: memory.image, name: "思い出の写真 \(index + 1)") {
-                        withAnimation {
-                            memories.removeAll { $0.id == memory.id }
-                            // 次に選ぶときの、選択済みの印も外す
-                            memoryItems.removeAll { $0 == memory.item }
-                        }
-                    }
-                }
-            }
-            .padding(.vertical, 6)
-        }
-    }
-
-    private var colorPicker: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
-            ForEach(BoxColor.allCases, id: \.self) { option in
-                Button {
-                    draft.color = option
-                } label: {
-                    Circle()
-                        .fill(LinearGradient(colors: [option.meshColors[0], option.base], startPoint: .topLeading, endPoint: .bottomTrailing))
-                        .frame(width: 34, height: 34)
-                        .padding(4)
-                        .overlay { Circle().strokeBorder(Color.brand, lineWidth: option == draft.color ? 2.5 : 0) }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option.name)
-                .accessibilityAddTraits(option == draft.color ? .isSelected : [])
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
     private func loadPhoto() async {
         guard let pickerItem else {
             isLoadingPhoto = false
@@ -343,8 +162,7 @@ struct CreateBoxView: View {
         // 選び直しで取り消されたときは、次の読み込みが続いているので触らない
         defer { if !Task.isCancelled { isLoadingPhoto = false } }
         do {
-            guard let data = try await pickerItem.loadTransferable(type: Data.self) else { throw ImageProcessorError.unreadable }
-            let processed = try await ImageProcessor.process(data)
+            let processed = try await ImageProcessor.process(pickerItem.loadData())
             guard !Task.isCancelled else { return }
             photo = processed
         } catch {
@@ -371,8 +189,7 @@ struct CreateBoxView: View {
                     loaded.append(memory)
                     continue
                 }
-                guard let data = try await item.loadTransferable(type: Data.self) else { throw ImageProcessorError.unreadable }
-                loaded.append(try Memory(item: item, processed: await ImageProcessor.processMemory(data)))
+                loaded.append(try Memory(item: item, processed: await ImageProcessor.processMemory(item.loadData())))
             }
             guard !Task.isCancelled else { return }
             memories = loaded.inFloatingOrder(by: \.takenAt)
@@ -400,55 +217,5 @@ struct CreateBoxView: View {
         } catch {
             errorMessage = userMessage(for: error)
         }
-    }
-}
-
-/// 選んだ思い出の写真。入力のたびに画像を読み直さないよう、一緒に持つ
-private struct Memory: Identifiable {
-    let id = UUID()
-    let item: PhotosPickerItem
-    let jpeg: Data
-    let takenAt: Date?
-    let image: UIImage
-
-    init(item: PhotosPickerItem, processed: ProcessedMemory) throws {
-        guard let image = UIImage(data: processed.jpeg) else { throw ImageProcessorError.unreadable }
-        self.item = item
-        jpeg = processed.jpeg
-        takenAt = processed.takenAt
-        self.image = image
-    }
-}
-
-/// 選んだ写真。右上の × で外す
-private struct PhotoTile: View {
-    let image: UIImage
-    let name: String
-    let onRemove: () -> Void
-
-    var body: some View {
-        Color.clear
-            .aspectRatio(1, contentMode: .fit)
-            .overlay { Image(uiImage: image).resizable().scaledToFill() }
-            .clipShape(.rect(cornerRadius: 12))
-            .accessibilityElement()
-            .accessibilityLabel(name)
-            .accessibilityAddTraits(.isImage)
-            .overlay(alignment: .topTrailing) {
-                Button(action: onRemove) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(.black.opacity(0.65), in: .circle)
-                        .overlay { Circle().strokeBorder(.white.opacity(0.8), lineWidth: 1) }
-                        // 見た目より広い範囲で押せるようにする
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.borderless)
-                .offset(x: 5, y: -5)
-                .accessibilityLabel("\(name)を外す")
-            }
     }
 }

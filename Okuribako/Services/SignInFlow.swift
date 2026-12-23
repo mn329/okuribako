@@ -31,6 +31,9 @@ enum SignInFlow {
         return schemes.contains(clientID.split(separator: ".").reversed().joined(separator: "."))
     }
 
+    /// Google のログイン画面から戻ってきた URL なら true
+    static func handle(_ url: URL) -> Bool { GIDSignIn.sharedInstance.handle(url) }
+
     private static let googleClientID: String? = {
         guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") else { return nil }
         return NSDictionary(contentsOfFile: path)?["CLIENT_ID"] as? String
