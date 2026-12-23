@@ -2,11 +2,14 @@ import AuthenticationServices
 import PhotosUI
 import SwiftUI
 
-/// 写真・名前・ユーザー ID・ひとことを、まとめて決める
-struct ProfileEditor: View {
+/// 写真・名前・ユーザー ID・ひとことを、まとめて決める。保存は右上
+struct ProfileEditor<Header: View, Footer: View>: View {
     let runner: ActionRunner
     var saveLabel: String?
     var onSaved: () -> Void = {}
+    /// 入力欄の上と下に足すもの
+    @ViewBuilder var header: Header
+    @ViewBuilder var footer: Footer
 
     @Environment(FriendStore.self) private var friends
     @Environment(AccountStore.self) private var account
@@ -34,6 +37,34 @@ struct ProfileEditor: View {
     }
 
     var body: some View {
+        Form {
+            header
+            fields
+            footer
+        }
+        .warmForm()
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                if runner.isWorking {
+                    ProgressView()
+                } else {
+                    Button(saveLabel ?? (friends.profile == nil ? "登録する" : "保存する"), action: save)
+                        .disabled(trimmedName.isEmpty || !isHandleValid || !isChanged)
+                }
+            }
+        }
+    }
+
+    private func save() {
+        focus = nil
+        runner.run {
+            try await friends.saveProfile(name: name, handle: handle, isListed: isListed, card: card)
+            onSaved()
+        }
+    }
+
+    @ViewBuilder
+    private var fields: some View {
         // PhotosPicker のラベルは、画面の外からも呼ばれうる
         let shownName = trimmedName, shownIcon = icon
         Section {
@@ -117,19 +148,6 @@ struct ProfileEditor: View {
                     : "英小文字で始まる 4〜15 文字の英数字と _ で決めてください。")
                     .foregroundStyle(isHandleValid ? Color.secondary : .red)
             }
-        }
-
-        Section {
-            Button {
-                focus = nil
-                runner.run {
-                    try await friends.saveProfile(name: name, handle: handle, isListed: isListed, card: card)
-                    onSaved()
-                }
-            } label: {
-                ProgressLabel(saveLabel ?? (friends.profile == nil ? "登録する" : "保存する"), isWorking: runner.isWorking).bold()
-            }
-            .disabled(trimmedName.isEmpty || !isHandleValid || !isChanged || runner.isWorking)
         }
     }
 }

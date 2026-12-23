@@ -85,12 +85,23 @@ final class AccountFlowTests: XCTestCase {
         type("minami\(tag)", into: "ユーザーID")
         sleep(1)
         shoot("profile")
-        tap("この内容で始める")
+        tap("始める")
         XCTAssertTrue(app.descendants(matching: .any)["box-サンプルの箱"].waitForExistence(timeout: 20))
         tap("設定")
         XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["@minami\(tag)"].exists)
         shoot("settings")
+
+        // 編集して、右上から保存する
+        app.staticTexts["@minami\(tag)"].firstMatch.tap()
+        let save = app.navigationBars["プロフィール"].buttons["保存する"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled, "変えるまでは押せない")
+        type("と旅", into: "ひとこと")
+        sleep(1)
+        shoot("profile-edit")
+        save.tap()
+        XCTAssertTrue(app.navigationBars["設定"].waitForExistence(timeout: 20), "保存したら戻る")
 
         launch(store: aoi, account: "a\(tag)")
         tap("フレンド")

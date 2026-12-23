@@ -166,12 +166,11 @@ private struct AccountSetupView: View {
 
     private var profile: some View {
         NavigationStack {
-            Form { ProfileEditor(runner: runner, saveLabel: "この内容で始める", onSaved: onFinish) }
+            ProfileEditor(runner: runner, saveLabel: "始める", onSaved: onFinish) {} footer: {}
                 .navigationTitle("プロフィール")
                 .navigationBarTitleDisplayMode(.inline)
-                .warmForm()
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .cancellationAction) {
                         Button(friends.profile == nil ? "あとで" : "完了", action: onFinish).disabled(runner.isWorking)
                     }
                 }

@@ -11,7 +11,9 @@ final class WidgetTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["box-サンプルの箱"].waitForExistence(timeout: 10))
         // 開けられる箱を消すと、次の箱までの残り日数が出る
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」のメニュー'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["箱を削除"].waitForExistence(timeout: 5))
+        app.buttons["箱を削除"].tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()

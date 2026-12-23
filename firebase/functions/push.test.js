@@ -47,3 +47,10 @@ test("端末が無ければ送らず、あれば全部に送って、使えな�
   assert.deepEqual(sent[0].tokens, ["a", "b"]);
   assert.deepEqual(removed, ["b"]);
 });
+
+test("送れた数と、失敗の種類を返す。宛先そのものは含めない", async () => {
+  const send = async () => ({ responses: [{ success: true }, { success: false, error: { code: "messaging/third-party-auth-error" } }] });
+  const result = await notify({ tokens: ["a", "b"], message: boxMessage("A", "B"), send, remove: async () => {} });
+  assert.deepEqual(result, { devices: 2, sent: 1, errors: ["messaging/third-party-auth-error"] });
+  assert.deepEqual(await notify({ tokens: [], message: {}, send, remove: async () => {} }), { devices: 0, sent: 0, errors: [] });
+});

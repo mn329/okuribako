@@ -17,7 +17,9 @@ const GONE = new Set(["messaging/registration-token-not-registered", "messaging/
 export const deadTokens = (tokens, responses) => tokens.filter((_, index) => GONE.has(responses[index].error?.code));
 
 export async function notify({ tokens, message, send, remove }) {
-  if (tokens.length === 0) return;
+  if (tokens.length === 0) return { devices: 0, sent: 0, errors: [] };
   const { responses } = await send({ ...message, tokens });
   await Promise.all(deadTokens(tokens, responses).map(remove));
+  const errors = responses.filter(({ success }) => !success).map(({ error }) => error?.code);
+  return { devices: tokens.length, sent: tokens.length - errors.length, errors };
 }

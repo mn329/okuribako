@@ -1,6 +1,7 @@
 import FirebaseCore
 import FirebaseMessaging
 import Observation
+import OSLog
 import UIKit
 import UserNotifications
 
@@ -19,6 +20,8 @@ final class PushReceiver: NSObject, UIApplicationDelegate {
     private(set) var arrivals = 0
 
     /// エミュレータは名前付きのアプリを使うので、ここでは nil になる
+    static let logger = Logger(subsystem: "com.mn329.okuribako", category: "push")
+
     private var messaging: Messaging? { FirebaseApp.app() == nil ? nil : Messaging.messaging() }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -30,7 +33,9 @@ final class PushReceiver: NSObject, UIApplicationDelegate {
 
     /// フレンドに登録したあとで呼ぶ
     func start() {
-        if messaging != nil { UIApplication.shared.registerForRemoteNotifications() }
+        guard messaging != nil else { return }
+        Self.logger.notice("通知に登録します")
+        UIApplication.shared.registerForRemoteNotifications()
     }
 
     /// ログアウトしたあとで呼ぶ。前の人あての通知が、この端末に届かないようにする
@@ -43,7 +48,18 @@ final class PushReceiver: NSObject, UIApplicationDelegate {
         guard let messaging else { return }
         messaging.apnsToken = deviceToken
         // 前と同じ宛先のときは、変わった知らせが来ない
-        Task { if let token = try? await messaging.token() { self.token = token } }
+        Task {
+            do {
+                token = try await messaging.token()
+                Self.logger.notice("通知の宛先を受け取りました")
+            } catch {
+                Self.logger.error("通知の宛先を受け取れません: \(error, privacy: .public)")
+            }
+        }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        Self.logger.error("通知に登録できません: \(error, privacy: .public)")
     }
 }
 

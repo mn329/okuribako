@@ -61,18 +61,29 @@ final class FriendFlowTests: XCTestCase {
         field.tap()
         field.typeText(code.replacingOccurrences(of: "-", with: "") + "\n")
         app.buttons["フレンドに追加"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["friend-Minami"].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'friend-'")).firstMatch.waitForExistence(timeout: 20))
         shoot("friend-2-added")
 
+        deliverABox()
+    }
+
+    /// 本番で通知だけを確かめ直すとき。2 のあと、同じ利用者から何度でも送れる
+    func testSendsAnotherBox() throws {
+        guard environment["SEND_AGAIN"] != nil else { throw XCTSkip("頼まれたときだけ実行する") }
+        try launch(isFirst: false)
+        deliverABox()
+    }
+
+    private func deliverABox() {
         app.tabBars.buttons["つくった"].tap()
-        app.buttons["箱を作る"].firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label == '箱を作る'")).firstMatch.tap()
         let christmas = app.buttons["クリスマス"]
         XCTAssertTrue(christmas.waitForExistence(timeout: 10))
         christmas.tap()
         app.buttons["保存"].tap()
         XCTAssertTrue(app.buttons["送る"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["送る"].firstMatch.tap()
-        let deliver = app.buttons["deliver-Minami"]
+        let deliver = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'deliver-'")).firstMatch
         XCTAssertTrue(deliver.waitForExistence(timeout: 10))
         deliver.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '届けました'")).firstMatch.waitForExistence(timeout: 30))
@@ -104,7 +115,9 @@ final class FriendFlowTests: XCTestCase {
         try launch(isFirst: false)
         app.tabBars.buttons["つくった"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["box-メリークリスマス"].waitForExistence(timeout: 10))
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」のメニュー'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["箱を削除"].waitForExistence(timeout: 5))
+        app.buttons["箱を削除"].tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()

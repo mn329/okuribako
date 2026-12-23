@@ -15,19 +15,21 @@ struct FriendsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Group {
                 if let profile = friends.profile {
-                    if !friends.requests.isEmpty { requestSection }
-                    mySection(profile)
-                    listSection
-                    if !friends.sentRequests.isEmpty { waitingSection }
+                    Form {
+                        if !friends.requests.isEmpty { requestSection }
+                        mySection(profile)
+                        listSection
+                        if !friends.sentRequests.isEmpty { waitingSection }
+                    }
+                    .warmForm()
                 } else {
-                    RegistrationSections(runner: runner)
+                    RegistrationForm(runner: runner)
                 }
             }
             .navigationTitle("フレンド")
             .navigationBarTitleDisplayMode(.inline)
-            .warmForm()
             .toolbar {
                 if friends.profile != nil {
                     ToolbarItem(placement: .primaryAction) {
@@ -142,14 +144,15 @@ struct FriendsView: View {
 }
 
 /// まだ登録していない人に、アカウントとプロフィールを決めてもらう
-struct RegistrationSections: View {
+struct RegistrationForm: View {
     let runner: ActionRunner
 
     @Environment(AccountStore.self) private var account
 
     var body: some View {
-        if !account.isSignedIn { AccountSection(runner: runner) }
-        ProfileEditor(runner: runner)
+        ProfileEditor(runner: runner) {
+            if !account.isSignedIn { AccountSection(runner: runner) }
+        } footer: {}
     }
 }
 
@@ -176,20 +179,24 @@ struct AddFriendForm: View {
     private var code: String? { ShareCode.normalize(input) }
 
     var body: some View {
-        Form {
+        Group {
             if friends.profile == nil {
-                RegistrationSections(runner: runner)
-            } else if startsWithCode {
-                codeSection
-                searchSection
+                RegistrationForm(runner: runner)
             } else {
-                searchSection
-                codeSection
+                Form {
+                    if startsWithCode {
+                        codeSection
+                        searchSection
+                    } else {
+                        searchSection
+                        codeSection
+                    }
+                }
+                .warmForm()
             }
         }
         .navigationTitle("フレンドを追加")
         .navigationBarTitleDisplayMode(.inline)
-        .warmForm()
         .errorAlert(runner)
         .preferredColorScheme(.light)
     }
@@ -413,8 +420,7 @@ struct ProfileEditView: View {
     @State private var isLeaving = false
 
     var body: some View {
-        Form {
-            ProfileEditor(runner: runner) { dismiss() }
+        ProfileEditor(runner: runner, onSaved: { dismiss() }) {} footer: {
             if friends.profile != nil {
                 Section { Button("フレンド機能をやめる", role: .destructive) { isLeaving = true }.disabled(runner.isWorking) }
                     .confirmationDialog("フレンド機能をやめますか？", isPresented: $isLeaving, titleVisibility: .visible) {
@@ -431,7 +437,6 @@ struct ProfileEditView: View {
         }
         .navigationTitle("プロフィール")
         .navigationBarTitleDisplayMode(.inline)
-        .warmForm()
         .errorAlert(runner)
     }
 }

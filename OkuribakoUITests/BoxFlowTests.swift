@@ -54,7 +54,11 @@ final class BoxFlowTests: XCTestCase {
         shoot("send")
         app.buttons["閉じる"].firstMatch.tap()
 
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」のメニュー'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["箱を削除"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("card-menu")
+        app.buttons["箱を削除"].tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
@@ -295,7 +299,9 @@ final class BoxFlowTests: XCTestCase {
         for title in ["Alpha", "Bravo", "Charlie"] { create(title) }
         app.swipeRight()
         assertCurrentBox(is: "Bravo")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」を削除'")).firstMatch.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH '「' AND label ENDSWITH '」のメニュー'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["箱を削除"].waitForExistence(timeout: 5))
+        app.buttons["箱を削除"].tap()
         let confirm = app.buttons.matching(identifier: "削除").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()

@@ -191,7 +191,9 @@ struct RootView: View {
         if OkuribakoApp.checksOnlyInBackground { return true }
         #endif
         do { try await account.restoreIfNeeded() } catch { return false }
-        if let token = push.token { try? await friends.registerDevice(token) }
+        if let token = push.token {
+            do { try await friends.registerDevice(token) } catch { PushReceiver.logger.error("通知の宛先を保存できません: \(error, privacy: .public)") }
+        }
         guard let senders = try? await friends.collect(into: store) else { return false }
         if let first = senders.first {
             let names = Set(senders).count > 1 ? "\(first)さんたち" : "\(first)さん"

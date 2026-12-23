@@ -216,8 +216,10 @@ private struct BoxCarouselItem: View {
             .overlay(alignment: .topTrailing) {
                 // 隣の箱を間違えて消さないように、中央の箱にだけ出す
                 if isCurrent {
-                    Button(action: onDelete) {
-                        Image(systemName: "trash")
+                    Menu {
+                        Button("箱を削除", systemImage: "trash", role: .destructive, action: onDelete)
+                    } label: {
+                        Image(systemName: "ellipsis")
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
@@ -227,7 +229,7 @@ private struct BoxCarouselItem: View {
                     }
                     .buttonStyle(.plain)
                     .padding(8)
-                    .accessibilityLabel("「\(box.title)」を削除")
+                    .accessibilityLabel("「\(box.title)」のメニュー")
                 }
             }
             .shadow(color: Color(hex: 0x8A4B3A).opacity(0.22), radius: 18, y: 10)
