@@ -263,11 +263,6 @@ final class BoxFlowTests: XCTestCase {
         shoot("save-share")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap() // 外側を押して閉じる
         XCTAssertTrue(shareSheet.waitForNonExistence(timeout: 5))
-        app.buttons["ストーリーズ"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Instagram'")).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.images["保存する画像"].isHittable && app.buttons["共有"].isEnabled)
-        sleep(1)
-        shoot("save-story")
         app.buttons["写真に保存"].tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons.matching(NSPredicate(format: "label IN {'許可', '追加を許可', 'OK', 'Allow'}")).firstMatch
         // 一度許可していれば、確認は出ずにすぐ保存される。表示は 3 秒で消えるので、先に待つ

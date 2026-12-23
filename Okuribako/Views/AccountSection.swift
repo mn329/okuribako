@@ -67,7 +67,7 @@ struct SignInButtons: View {
 
 /// Apple が用意しているボタン
 private struct AppleButton: UIViewRepresentable {
-    static let cornerRadius = 12.0
+    static let cornerRadius = 25.0
     let action: () -> Void
 
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {

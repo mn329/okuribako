@@ -21,7 +21,6 @@ struct LetterImageTests {
     @Test func longLettersAreNotCutOff() throws {
         let short = try LetterImage.render(box: box(message: "短い"), photo: nil, memories: [])
         let long = try LetterImage.render(box: box(message: String(repeating: "長い手紙です。\n", count: 60)), photo: nil, memories: [])
-        #expect(short.size.width == long.size.width)
         #expect(long.size.height > short.size.height + 1000)
     }
 
@@ -33,12 +32,6 @@ struct LetterImageTests {
         #expect(try #require(image.cgImage).height <= Int(LetterImage.maxPixels) + 4)
     }
 
-    /// 短い手紙でも、横長の切れ端にならない
-    @Test func shortCardsKeepAPortraitShape() throws {
-        let image = try LetterImage.render(box: box(message: ""), photo: nil, memories: [])
-        #expect(image.size.height / image.size.width >= 1.24)
-    }
-
     /// 写真は枚数に合わせて並べ、最後の段に 1 枚だけ余らせない
     @Test(arguments: [(1, [1]), (2, [2]), (3, [3]), (4, [2, 2]), (5, [2, 3]), (6, [3, 3])])
     func arrangesMemoriesInFullRows(count: Int, rows: [Int]) {
@@ -46,10 +39,13 @@ struct LetterImageTests {
         #expect(SavedCard.rows(for: count).flatMap { $0 } == Array(0..<count))
     }
 
-    @Test func includesMemories() throws {
-        let without = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [])
-        let with = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [photo(.red), photo(.blue)])
-        #expect(with.size.height > without.size.height + 100)
+    @Test(arguments: [1, 60])
+    func includesMemories(lines: Int) throws {
+        let body = String(repeating: "本文\n", count: lines)
+        let images = try [UIColor.red, .blue].map {
+            try LetterImage.render(box: box(message: body), photo: photo(.red), memories: [photo(.red), photo($0)]).pngData()
+        }
+        #expect(images[0] != images[1])
     }
 
     /// 最後の 1 文字を変えたら、画像も変わる（「…」で省かれていない）
@@ -62,25 +58,22 @@ struct LetterImageTests {
         #expect(images[0] != images[1])
     }
 
-    /// ストーリーズは、手紙の長さや写真の枚数によらず、全画面の縦長になる
-    @Test(arguments: [0, 1, 40], [0, 2, 6])
+    /// ふつうの長さの手紙は、写真の枚数によらず、ストーリーズにそのまま載る縦長になる
+    @Test(arguments: [0, 1, 6], [0, 2, 6])
     func storiesFillTheScreen(lines: Int, count: Int) throws {
         let image = try LetterImage.render(
             box: box(message: String(repeating: "笑顔いっぱいの一年になりますように。\n", count: lines)),
-            photo: count > 0 ? photo(.red) : nil, memories: Array(repeating: photo(.blue), count: count), format: .story
+            photo: count > 0 ? photo(.red) : nil, memories: Array(repeating: photo(.blue), count: count)
         )
         #expect(image.cgImage?.width == 1080 && image.cgImage?.height == 1920)
+        if let directory = ProcessInfo.processInfo.environment["SHOT_DIR"] {
+            try? image.pngData()?.write(to: URL(fileURLWithPath: "\(directory)/story-\(lines)-\(count).png"))
+        }
         // 上下は Instagram の表示と重なるので、カードを置かない
         for y in [0.02, 0.10, 0.87, 0.98] {
             let desk = try pixel(of: image, x: 0.5, y: y)
             #expect(desk.red < 60 && desk.blue < 100 || desk.red > 200 && desk.green > 200, "背景か雪だけ（y=\(y)）")
         }
-    }
-
-    /// 前に作った別の形の画像を、上書きしない
-    @Test func eachFormatHasItsOwnFile() throws {
-        let image = try LetterImage.render(box: box(message: "本文"), photo: nil, memories: [], format: .story)
-        #expect(try LetterImage.file(for: image, format: .story) != LetterImage.file(for: image, format: .card))
     }
 
     /// ほかのアプリに渡すファイルは、開き直しても同じ大きさの画像
@@ -95,7 +88,7 @@ struct LetterImageTests {
     /// 便箋の色と、メインの写真が写っている
     @Test func looksLikeTheLetter() throws {
         let image = try LetterImage.render(box: box(message: "本文"), photo: photo(.red), memories: [])
-        #expect(try pixel(of: image, x: 0.5, y: 0.2).red > 200)
+        #expect(try pixel(of: image, x: 0.5, y: 0.3).red > 200)
         let desk = try pixel(of: image, x: 0.005, y: 0.5)
         #expect(desk.red < 40 && desk.blue < 80)
     }

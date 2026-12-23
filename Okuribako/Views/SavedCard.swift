@@ -91,42 +91,54 @@ struct SavedCard: View {
     }
 }
 
-/// ストーリーズ用の 1 枚。上下は Instagram の表示と重なるので、カードは真ん中に収める。長い手紙は途中までにする
-struct StoryCard: View {
+/// ストーリーズ用の 1 枚。上下は Instagram の表示と重なるので、カードは真ん中に収める
+struct StoryCard {
     static let size = CGSize(width: 360, height: 640)
+    static let cardWidth = 292.0
+    static let maxCardHeight = 460.0
+    /// これより縮めると、文字が読みにくい
+    static let minScale = 0.62
 
     let box: Box
     let photo: UIImage?
     let memories: [UIImage]
+    /// 長い手紙は、広く組んでから縮める。行が減るので、細いまま縮めるより文字が大きい
+    var width = cardWidth
 
     private var style: LetterStyle { box.letter ?? LetterStyle() }
     private var paper: LetterPaper { style.paper }
 
-    var body: some View {
+    /// 中身に合わせた、もとの大きさのカード
+    var card: some View {
         VStack(spacing: 0) {
             hero
             VStack(spacing: 14) {
-                CardHeading(box: box).lineLimit(2).minimumScaleFactor(0.7).layoutPriority(1)
+                CardHeading(box: box)
                 if !box.message.isEmpty {
-                    Text(box.message).font(style.font.body).lineSpacing(6).multilineTextAlignment(.center).minimumScaleFactor(0.75)
+                    Text(box.message).font(style.font.body).lineSpacing(6).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }
-                if !memories.isEmpty { album.layoutPriority(1) }
-                CardFooter(box: box).layoutPriority(1)
+                if !memories.isEmpty { album }
+                CardFooter(box: box)
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 18)
         }
-        .frame(width: 292)
+        .frame(width: width)
+        .fixedSize(horizontal: false, vertical: true)
         .background(paper.color)
         .clipShape(.rect(cornerRadius: 14))
         .compositingGroup()
         .shadow(color: .black.opacity(0.16), radius: 14, y: 6)
-        .frame(maxHeight: 440)
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background { paper.desk.overlay { EffectFrame(effect: style.effect, isOnLight: !paper.isDark, elapsed: 8) } }
         .foregroundStyle(paper.ink)
         .environment(\.colorScheme, paper.isDark ? .dark : .light)
         .environment(\.dynamicTypeSize, .large)
+    }
+
+    func page(scale: Double) -> some View {
+        card
+            .scaleEffect(scale)
+            .frame(width: Self.size.width, height: Self.size.height)
+            .background { paper.desk.overlay { EffectFrame(effect: style.effect, isOnLight: !paper.isDark, elapsed: 8) } }
     }
 
     @ViewBuilder
@@ -147,12 +159,11 @@ struct StoryCard: View {
 
     /// 何枚でも 1 段に並べる
     private var album: some View {
-        HStack(spacing: 4) {
+        let count = Double(memories.count), side = min(96, (width - 44 - 4 * (count - 1)) / count)
+        return HStack(spacing: 4) {
             ForEach(memories.indices, id: \.self) { index in
-                Color.clear
-                    .frame(maxWidth: 76)
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay { Image(uiImage: memories[index]).resizable().scaledToFill() }
+                Image(uiImage: memories[index]).resizable().scaledToFill()
+                    .frame(width: side, height: side)
                     .clipShape(.rect(cornerRadius: 5))
             }
         }
