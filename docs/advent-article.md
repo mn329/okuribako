@@ -62,6 +62,74 @@
 
 【ここに画像：docs/screenshots/send.png（フレンドに届ける）】
 
+## 技術スタックと全体の構成
+
+### 技術スタック
+
+| 役割 | 使ったもの |
+|---|---|
+| 言語 | Swift 6 |
+| 画面 | SwiftUI（iOS 26 以降） |
+| 3D の箱とリボン | RealityKit |
+| ウィジェット | WidgetKit、App Group |
+| 状態管理 | Observation（`@Observable`） |
+| 端末内の保存 | JSON と JPEG のファイル |
+| ログイン | Firebase Authentication（匿名・Apple・Google） |
+| データベース | Cloud Firestore、セキュリティルール |
+| 通知 | Cloud Functions（Node.js 22）、FCM、APNs |
+| テスト | Swift Testing、XCUITest、Firebase エミュレータ |
+| プロジェクト管理 | XcodeGen |
+
+外部のライブラリは、Firebase と Google ログインの SDK だけです。カード 1 枚の添え物としては、これでも十分に重装備です。
+
+### アプリの構成
+
+アプリの中は、画面（Views）、状態（Store）、外とのやりとり（Services）に分けました。
+
+```mermaid
+flowchart TB
+    V[Views：画面とアニメーション] --> S[Store：箱・フレンド・アカウントの状態]
+    S --> L[端末内のファイル]
+    S --> W[ウィジェット]
+    S --> P[Services：protocol]
+    P --> F[Services：Firebase を使う実装]
+    F --> B[Firebase]
+```
+
+画面は Store を読み、操作も Store に頼みます。Store が知っているのは、「箱を送る」「中身を受け取る」といった protocol だけです。
+
+```swift
+protocol BoxDelivery: Sendable {
+    func send(_ box: Box, content: BoxContent, code: String) async throws
+    func receive(code: String) async throws -> Box
+    func fetchContent(for box: Box) async throws -> BoxContent
+    func delete(code: String) async throws
+}
+```
+
+Firebase を import しているのは、Services のファイルだけです。おかげで、いいことが 2 つありました。
+
+- **テストしやすい**：偽物の実装に差し替えれば、「送信の途中で通信が切れた」のような場面も、サーバーなしで試せます
+- **Firebase なしでも動く**：設定ファイルが無ければ、コードでの受け渡しやフレンド機能が使えなくなるだけで、箱を作る・開ける・ファイルで送る機能はそのまま動きます
+
+ウィジェットはアプリとは別のプロセスなので、App Group の共有フォルダにファイルを置いて渡します。渡すのはタイトル・色・開ける日などで、メッセージと写真は含めません。ホーム画面からネタバレしたら、台無しです。
+
+### Firestore の構成
+
+```
+boxes/{コード}            箱の外側（タイトル・色・開ける日）
+  └ content/…            箱の中身（メッセージ・写真）
+people/{利用者 ID}
+  ├ friends/…            フレンドの一覧
+  ├ requests/…           届いた申請
+  ├ inbox/…              届き物（箱のコードだけ）
+  └ devices/…            通知の宛先
+```
+
+このほかに、プロフィールや、ユーザー ID の検索に使うコレクションがあります。
+
+アプリと Firestore の間に、自前の API サーバーはありません。その代わり、「誰が何を読み書きできるか」はすべてセキュリティルールに書きます。サーバーを書かずに済んだぶん、ルールのテストを 35 件書きました。
+
 ## 設計で決めたこと
 
 ### Flutter ではなく SwiftUI
