@@ -19,6 +19,7 @@ struct SignInButtons: View {
         VStack(spacing: 12) {
             AppleButton { signIn(.apple) }.frame(height: 50)
             if SignInFlow.canUseGoogle { googleButton }
+            AgreementNote().padding(.top, 4)
         }
         .disabled(runner.isWorking)
         .alert("前に使っていたアカウントです", isPresented: $account.isAskingToSwitch) {
@@ -128,6 +129,7 @@ struct AccountSection: View {
 
     @Environment(\.authorizationController) private var authorizationController
     @Environment(AccountStore.self) private var account
+    @Environment(BoxStore.self) private var boxes
     @State private var isSigningOut = false
     @State private var isDeleting = false
 
@@ -147,7 +149,7 @@ struct AccountSection: View {
                     Button("キャンセル", role: .cancel) {}
                     Button("削除する", role: .destructive, action: delete)
                 } message: {
-                    Text("プロフィールとフレンドが消え、元に戻せません。\n\n送った箱は残ります。消したい箱は、先に削除してください。")
+                    Text("プロフィール、フレンド、送った箱がサーバーから消え、元に戻せません。\n\nまだ開けていない相手は、箱を開けられなくなります。")
                 }
         } header: {
             Text("アカウント")
@@ -163,7 +165,7 @@ struct AccountSection: View {
                 let provider = account.provider,
                 let token = try await SignInFlow.tokenForDeletion(of: provider, apple: authorizationController)
             else { return }
-            try await account.delete(confirmedBy: token)
+            try await account.delete(confirmedBy: token, boxes: boxes)
         }
     }
 }

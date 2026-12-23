@@ -124,6 +124,7 @@ struct AddFriendForm: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityLabel("\(user.name)さんに申請")
             }
+            PersonMenu(person: Friend(id: user.id, name: user.name), runner: runner) { results?.removeAll { $0.id == user.id } }
         }
     }
 

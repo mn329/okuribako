@@ -43,6 +43,7 @@ struct SettingsView: View {
                 if account.isAvailable { Section { ProfileCardRow() } }
                 if account.isSignedIn { NotificationSection() }
                 Section { Button("使い方を見る") { isShowingTutorial = true }.foregroundStyle(.primary) }
+                LegalSection()
                 if account.isSignedIn { AccountSection(runner: runner) }
             }
             .navigationTitle("設定")

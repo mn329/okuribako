@@ -49,6 +49,12 @@ final class FakeDelivery: BoxDelivery {
         if let failure { throw failure }
         stored[code] = nil
     }
+
+    private(set) var reports: [ReportTarget] = []
+    func report(_ target: ReportTarget, reason: ReportReason) async throws {
+        if let failure { throw failure }
+        reports.append(target)
+    }
 }
 
 @MainActor
@@ -256,5 +262,29 @@ struct DeliveryTests {
         let content = BoxContent(message: String(repeating: "あ", count: 2000), photoJPEG: Data(count: 500_000))
         #expect(content.payloadSize > 666_668 + 6000)
         #expect(content.payloadSize < 1_000_000)
+    }
+
+    /// 通報した箱は、開ける前でも一覧から消える。送れなければ残す
+    @Test func reportingABoxRemovesIt() async throws {
+        let (_, code) = try await storeWithSentBox()
+        let store = StoreFixture().makeStore(delivery: delivery)
+        _ = try await store.receive(code: code)
+        delivery.failure = .offline
+        await #expect(throws: DeliveryError.offline) { try await store.report(store.boxes[0], reason: .inappropriate) }
+        #expect(store.boxes.count == 1)
+        delivery.failure = nil
+        try await store.report(store.boxes[0], reason: .inappropriate)
+        #expect(delivery.reports == [.box(code: code)] && store.boxes.isEmpty)
+        // 送り主の箱は、サーバーに残る
+        #expect(delivery.stored[code] != nil)
+    }
+
+    /// アカウントを消して箱がサーバーから無くなったら、同じ箱を新しいコードで送り直せる
+    @Test func forgettingSentBoxesLetsThemBeSentAgain() async throws {
+        let (store, code) = try await storeWithSentBox()
+        try store.markDelivered(store.boxes[0], to: "friend")
+        try store.forgetSent()
+        #expect(store.boxes[0].shareCode == nil && store.boxes[0].deliveredTo == nil)
+        #expect(try await store.send(store.boxes[0]) != code)
     }
 }

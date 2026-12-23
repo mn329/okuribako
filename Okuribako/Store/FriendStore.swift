@@ -107,6 +107,7 @@ final class FriendStore {
         let handle = UserID.normalize(input)
         guard handle != nil || UserID.query(input).isEmpty else { throw FriendError.invalidHandle }
         guard (card.bio ?? "").unicodeScalars.count <= ProfileCard.bioLimit else { throw FriendError.invalidBio }
+        guard !ContentFilter.isOffensive(card.bio ?? ""), !ContentFilter.isOffensive(handle ?? "") else { throw FriendError.offensive }
         if profile == nil { try await join(name: name) }
         let isRenamed = profile?.name != name
         try await publish {
@@ -180,6 +181,19 @@ final class FriendStore {
     func remove(_ friend: Friend) async throws {
         try await available().remove(friend)
         try setFriends(friends.filter { $0.id != friend.id })
+    }
+
+    func block(_ person: Friend) async throws {
+        try await available().block(person)
+        requests.removeAll { $0.id == person.id }
+        sentRequests.removeAll { $0.id == person.id }
+        try setFriends(friends.filter { $0.id != person.id })
+    }
+
+    /// 運営に知らせて、つながりも切る
+    func report(_ person: Friend, reason: ReportReason) async throws {
+        try await available().report(.person(id: person.id), reason: reason)
+        try await block(person)
     }
 
     /// 相手が追加してくれた分も含めて、一覧を取り直す
@@ -318,6 +332,7 @@ final class FriendStore {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // サーバーのルールと同じ数え方にする
         guard !name.isEmpty, name.unicodeScalars.count <= Self.nameLimit else { throw FriendError.invalidName }
+        guard !ContentFilter.isOffensive(name) else { throw FriendError.offensive }
         return name
     }
 

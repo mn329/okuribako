@@ -13,6 +13,8 @@ struct BoxCarouselView: View {
     @State private var openingBox: Box?
     @State private var sendingBox: Box?
     @State private var deletingBox: Box?
+    @State private var reportingBox: Box?
+    @State private var runner = ActionRunner()
     @State private var errorMessage: String?
 
     private var boxes: [Box] { store.boxes.filter { $0.origin == origin } }
@@ -52,6 +54,11 @@ struct BoxCarouselView: View {
                 ? "相手がまだ開けていなければ、受け取り済みでも開けられなくなります。"
                 : "元に戻せません。")
         }
+        .reportDialog(isPresented: Binding(presenting: $reportingBox), message: "運営が内容を確認します。この箱は一覧から消えます。送り主には通知されません。") { [reportingBox] reason in
+            guard let reportingBox else { return }
+            runner.run { try await store.report(reportingBox, reason: reason) }
+        }
+        .errorAlert(runner)
         .alert("箱の削除", isPresented: Binding(presenting: $errorMessage)) {} message: {
             Text(errorMessage ?? "")
         }
@@ -105,6 +112,8 @@ struct BoxCarouselView: View {
                             openingBox = box
                         } onDelete: {
                             deletingBox = box
+                        } onReport: {
+                            reportingBox = box
                         }
                         .frame(width: cardWidth)
                         .scrollTransition { view, phase in
@@ -176,6 +185,7 @@ private struct BoxCarouselItem: View {
     let isCurrent: Bool
     let onOpen: () -> Void
     let onDelete: () -> Void
+    let onReport: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isShowingDate = false
@@ -217,6 +227,10 @@ private struct BoxCarouselItem: View {
                 // 隣の箱を間違えて消さないように、中央の箱にだけ出す
                 if isCurrent {
                     Menu {
+                        // ファイルで受け取った箱は、サーバーに無い
+                        if box.origin == .received && box.shareCode != nil {
+                            Button("この箱を通報", systemImage: "exclamationmark.bubble", action: onReport)
+                        }
                         Button("箱を削除", systemImage: "trash", role: .destructive, action: onDelete)
                     } label: {
                         Image(systemName: "ellipsis")

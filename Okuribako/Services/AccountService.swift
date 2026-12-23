@@ -32,5 +32,7 @@ protocol AccountService: AnyObject {
     func signOut() throws
     /// 消す前の本人確認
     func confirm(_ token: SignInToken) async throws
+    /// この利用者が送った箱を、サーバーからすべて消す。`deleteUser` のあとではできない
+    func deleteSentBoxes() async throws
     func deleteUser() async throws
 }

@@ -22,6 +22,7 @@ func userMessage(for error: any Error) -> String {
     case FriendError.invalidName: "名前は 1〜20 文字で入力してください。"
     case FriendError.invalidHandle: "ユーザーIDは、英小文字で始まる 4〜15 文字にしてください。"
     case FriendError.invalidBio: "ひとことは 60 文字までです。"
+    case FriendError.offensive: "名前・ひとこと・ユーザーIDに、使えない言葉が入っています。"
     case FriendError.handleTaken: "このユーザーIDは、もう使われています。"
     case AccountError.alreadyUsed: "このアカウントは、もう使われています。"
     case FriendError.cannotRequest: "この相手には申請できません。"
@@ -32,6 +33,8 @@ func userMessage(for error: any Error) -> String {
     case OkuribakoFileError.unsupportedVersion: "この箱を開くには、アプリの更新が必要です。"
     case LetterImageError.notAllowed: "写真への追加が許可されていません。設定アプリの「おくりばこ」→「写真」で許可してください。"
     case ImageProcessorError.unreadable: "この写真は読み込めませんでした。"
-    default: "時間をおいて、もう一度お試しください。"
+    default:
+        // 問い合わせを受けたときに、原因をたどれるようにする
+        "時間をおいて、もう一度お試しください。\n（\((error as NSError).domain) \((error as NSError).code)）"
     }
 }

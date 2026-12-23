@@ -144,6 +144,35 @@ extension FirestoreDelivery: FriendService {
         }
     }
 
+    func block(_ friend: Friend) async throws {
+        try await run { [self] in
+            let me = try await signIn(), mine = friendReference(of: me, friend.id)
+            let received = requestReference(to: me, from: friend.id)
+            let asked = requestReference(to: friend.id, from: me), sent = sentReference(from: me, to: friend.id)
+            try await write {
+                // via は 8 文字と決まっている。コードを知らない相手なので、代わりの言葉を入れる
+                $0.setData(["name": friend.name, "via": "blocking", "blocked": true], forDocument: mine)
+                for reference in [received, asked, sent] { $0.deleteDocument(reference) }
+            }
+        }
+    }
+
+    func report(_ target: ReportTarget, reason: ReportReason) async throws {
+        try await run { [self] in
+            let me = try await signIn()
+            let (kind, id) = switch target {
+            case .person(let id): ("person", id)
+            case .box(let code): ("box", code)
+            }
+            let report = firestore.collection("reports").document("\(me)_\(id)")
+            try await write {
+                $0.setData([
+                    "reporterUid": me, "kind": kind, "target": id, "reason": reason.rawValue, "createdAt": FieldValue.serverTimestamp(),
+                ], forDocument: report)
+            }
+        }
+    }
+
     func friends() async throws -> [Friend] {
         try await run { [self] in
             let me = try await signIn()

@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 
 /// ボタンから始める通信。二重に押せないようにし、失敗したら知らせる
@@ -15,7 +16,11 @@ final class ActionRunner {
         guard !isWorking else { return }
         isWorking = true
         defer { isWorking = false }
-        do { try await operation() } catch { errorMessage = userMessage(for: error) }
+        do { try await operation() } catch {
+            let cause = error as NSError
+            Logger(subsystem: "com.mn329.okuribako", category: "action").error("\(cause.domain, privacy: .public) \(cause.code, privacy: .public): \(cause.localizedDescription)")
+            errorMessage = userMessage(for: error)
+        }
     }
 }
 

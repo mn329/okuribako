@@ -20,6 +20,8 @@ struct OpenBoxView: View {
     @State private var isSaving = false
     /// 保存した直後の数秒だけ true
     @State private var isSaved = false
+    @State private var isReporting = false
+    @State private var runner = ActionRunner()
 
     private var content: Box { prepared ?? box }
     private var style: LetterStyle { content.letter ?? LetterStyle() }
@@ -50,6 +52,13 @@ struct OpenBoxView: View {
         .sheet(isPresented: $isSaving) {
             SaveCardView(box: content, photo: photo, memories: memories) { withAnimation { isSaved = true } }
         }
+        .reportDialog(isPresented: $isReporting, message: "運営が内容を確認します。この箱は一覧から消えます。送り主には通知されません。") { reason in
+            runner.run {
+                try await store.report(content, reason: reason)
+                dismiss()
+            }
+        }
+        .errorAlert(runner)
         .task(id: isSaved) {
             guard isSaved, (try? await Task.sleep(for: .seconds(3))) != nil else { return }
             withAnimation { isSaved = false }
@@ -166,6 +175,9 @@ struct OpenBoxView: View {
                 Button("カードを保存", systemImage: isSaved ? "checkmark" : "square.and.arrow.down") { isSaving = true }
                     .contentTransition(.symbolEffect(.replace))
                     .sensoryFeedback(.success, trigger: isSaved) { _, isSaved in isSaved }
+            }
+            if box.origin == .received && box.shareCode != nil && sequence.phase == .read {
+                Button("この箱を通報", systemImage: "exclamationmark.bubble") { isReporting = true }
             }
             if box.origin == .created && sequence.phase == .read {
                 Button("送る", systemImage: "paperplane") { isSending = true }

@@ -15,6 +15,7 @@ final class FakeFriendServer {
     /// [利用者: 通知の宛先]
     var devices: [String: Set<String>] = [:]
     var requests = 0
+    var reports: [ReportTarget] = []
 }
 
 @MainActor
@@ -88,6 +89,15 @@ final class FakeFriendService: FriendService {
         server.lists[me, default: [:]][friend.id] = (friend.name, false)
     }
     func remove(_ friend: Friend) async throws { server.lists[me]?[friend.id]?.blocked = true }
+    func block(_ friend: Friend) async throws {
+        server.asks[me]?[friend.id] = nil
+        server.asks[friend.id]?[me] = nil
+        server.lists[me, default: [:]][friend.id] = (friend.name, true)
+    }
+    func report(_ target: ReportTarget, reason: ReportReason) async throws {
+        if isOffline { throw DeliveryError.offline }
+        server.reports.append(target)
+    }
     func friends() async throws -> [Friend] {
         try whileLoadingFriends?()
         return (server.lists[me] ?? [:]).filter { !$0.value.blocked }.map { Friend(id: $0.key, name: $0.value.name) }
@@ -348,5 +358,40 @@ struct FriendStoreTests {
         #expect(ShareCode.friendCode(from: url) == "K7QM3XPA")
         #expect(ShareCode.code(from: url) == nil)
         #expect(ShareCode.friendCode(from: ShareCode.link(for: "K7QM3XPA")) == nil)
+    }
+
+    /// 断るだけだと何度でも申請できるので、ブロックで止める
+    @Test func blockingStopsFurtherRequests() async throws {
+        let a = store(mine, me: "a"), b = store(theirs, me: "b")
+        try await a.join(name: "あおい")
+        try await b.join(name: "みなみ")
+        try await b.request(FoundUser(id: "a", handle: "aoi_1225", name: "あおい"))
+        try await a.refresh()
+        let person = try #require(a.requests.first)
+        try await a.block(person)
+        #expect(a.requests.isEmpty)
+        await #expect(throws: FriendError.refused) { try await b.request(FoundUser(id: "a", handle: "aoi_1225", name: "あおい")) }
+    }
+
+    /// 通報したら、その人とのつながりも切る
+    @Test func reportingAFriendAlsoBlocksThem() async throws {
+        let (a, _) = try await pair()
+        let friend = try #require(a.friends.first)
+        try await a.report(friend, reason: .harassment)
+        #expect(server.reports == [.person(id: friend.id)])
+        #expect(a.friends.isEmpty && server.lists["a"]?[friend.id]?.blocked == true)
+    }
+
+    /// だれでも見られるプロフィールには、ひどい言葉を載せられない
+    @Test func refusesOffensiveProfiles() async throws {
+        let a = store(mine, me: "a")
+        await #expect(throws: FriendError.offensive) { try await a.join(name: "死ね") }
+        await #expect(throws: FriendError.offensive) {
+            try await a.saveProfile(name: "あおい", handle: "", isListed: true, card: ProfileCard(bio: "みんな ころす"))
+        }
+        await #expect(throws: FriendError.offensive) { try await a.saveProfile(name: "あおい", handle: "Fuck_you", isListed: true, card: ProfileCard()) }
+        #expect(a.profile == nil)
+        // 似ているだけの言葉は通す
+        try await a.saveProfile(name: "パチンコ好き", handle: "grape_12", isListed: true, card: ProfileCard(bio: "ロマンコミック"))
     }
 }

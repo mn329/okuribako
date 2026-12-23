@@ -72,7 +72,7 @@ enum UserID {
 }
 
 enum FriendError: Error, Equatable {
-    case notFound, isSelf, refused, invalidName, invalidHandle, invalidBio, handleTaken
+    case notFound, isSelf, refused, invalidName, invalidHandle, invalidBio, handleTaken, offensive
     /// 前のアカウントで送った箱
     case notMyBox
     /// もうフレンドか、相手に外されている
@@ -99,6 +99,9 @@ protocol FriendService: Sendable {
     func add(_ friend: Friend, code: String, myName: String) async throws
     /// 以後、この相手からは届かない
     func remove(_ friend: Friend) async throws
+    /// フレンドでない人にも使える。届いた申請と、出した申請も消す
+    func block(_ friend: Friend) async throws
+    func report(_ target: ReportTarget, reason: ReportReason) async throws
     func friends() async throws -> [Friend]
     func notify(_ friend: Friend, boxCode: String) async throws
     func inbox() async throws -> [InboxItem]

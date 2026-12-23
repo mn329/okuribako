@@ -91,6 +91,9 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["ログアウト"].exists)
         sleep(1)
         shoot("settings-signed-out")
+        for page in ["利用規約", "プライバシーポリシー", "お問い合わせ"] {
+            XCTAssertTrue(app.descendants(matching: .any)[page].firstMatch.exists, page)
+        }
 
         app.tabBars.buttons["つくった"].tap()
         app.buttons.matching(NSPredicate(format: "label == '箱を作る'")).firstMatch.tap()
@@ -190,6 +193,13 @@ final class AccountFlowTests: XCTestCase {
         tap("Minamiさんに申請", timeout: 20)
         XCTAssertTrue(app.staticTexts["申請中"].waitForExistence(timeout: 20))
         shoot("search")
+        tap("Minamiさんのメニュー")
+        XCTAssertTrue(app.buttons["ブロックする"].waitForExistence(timeout: 5))
+        tap("通報する")
+        XCTAssertTrue(app.alerts["通報しますか？"].waitForExistence(timeout: 5))
+        sleep(1)
+        shoot("report")
+        app.alerts.buttons["キャンセル"].tap()
         tap("自分のQRコードを見せる")
         XCTAssertTrue(app.images["フレンドになるための QR コード"].waitForExistence(timeout: 5))
         sleep(1)
@@ -215,6 +225,7 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["箱を作って贈る"].waitForExistence(timeout: 5))
         sleep(1)
         shoot("friend-detail")
+        XCTAssertTrue(app.buttons["Soraさんのメニュー"].exists)
         tap("箱を作って贈る")
         XCTAssertTrue(app.navigationBars["Soraさんへの箱"].waitForExistence(timeout: 5))
         tap("クリスマス")
@@ -239,5 +250,47 @@ final class AccountFlowTests: XCTestCase {
     private func shoot(_ name: String) {
         guard let directory = environment["SHOT_DIR"] else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(directory)/\(name).png"))
+    }
+
+    /// エミュレータが要る。届いた申請を通報すると、相手はブロックされて一覧から消える
+    func testReportingARequestRemovesIt() throws {
+        guard environment["EMULATOR"] != nil else { throw XCTSkip("エミュレータを使うときだけ実行する") }
+        let tag = String(Int.random(in: 10_000...99_999)), minami = "uitest-q\(tag)"
+        launch(store: minami, account: "q\(tag)")
+        tap("フレンド")
+        tap("プロフィール設定へ")
+        tap("Googleで続ける")
+        type("q\(tag)x", into: "ユーザーID")
+        type("Minami", into: "名前（ニックネーム）")
+        tap("保存する")
+        XCTAssertTrue(app.navigationBars["フレンド"].waitForExistence(timeout: 20))
+
+        launch(store: "uitest-r\(tag)", account: "r\(tag)")
+        tap("フレンド")
+        tap("プロフィール設定へ")
+        tap("Googleで続ける")
+        type("Sora", into: "名前（ニックネーム）")
+        tap("保存する")
+        XCTAssertTrue(app.navigationBars["フレンド"].waitForExistence(timeout: 20))
+        tap("フレンドを追加")
+        type("q\(tag)x", into: "探すユーザーID")
+        tap("Minamiさんに申請", timeout: 20)
+        XCTAssertTrue(app.staticTexts["申請中"].waitForExistence(timeout: 20))
+
+        launch(store: minami, account: "q\(tag)")
+        tap("設定")
+        app.staticTexts["ログインして名前とIDを決める"].firstMatch.tap()
+        tap("Googleで続ける")
+        tap("切り替える", timeout: 20)
+        XCTAssertTrue(app.staticTexts["Googleでログイン中"].waitForExistence(timeout: 30))
+        tap("フレンド")
+        XCTAssertTrue(app.buttons["Soraさんを承認"].waitForExistence(timeout: 20))
+        tap("Soraさんのメニュー")
+        tap("通報する")
+        let reason = app.alerts.buttons["嫌がらせ・迷惑行為"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5))
+        reason.tap()
+        XCTAssertTrue(app.buttons["Soraさんを承認"].waitForNonExistence(timeout: 20))
+        XCTAssertFalse(app.alerts["うまくいきませんでした"].exists)
     }
 }

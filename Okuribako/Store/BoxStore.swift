@@ -126,6 +126,26 @@ final class BoxStore {
         try update(box.id) { $0.deliveredTo = ($0.deliveredTo ?? []).filter { $0 != friendID } + [friendID] }
     }
 
+    /// コードで届いた箱を通報して、一覧から消す
+    func report(_ box: Box, reason: ReportReason) async throws {
+        guard let delivery, let code = box.shareCode else { throw DeliveryError.unavailable }
+        try await delivery.report(.box(code: code), reason: reason)
+        try await delete(box)
+    }
+
+    /// サーバーの箱がすべて消えたあと。作った箱は残し、また送れるようにする
+    func forgetSent() throws {
+        try loadIfNeeded()
+        try commit(boxes.map { box in
+            guard box.origin == .created else { return box }
+            var box = box
+            box.shareCode = nil
+            box.pendingShareCode = nil
+            box.deliveredTo = nil
+            return box
+        })
+    }
+
     func photoURL(for box: Box, thumbnail: Bool) -> URL? {
         (thumbnail ? box.thumbFileName : box.photoFileName).map(persistence.photoURL)
     }

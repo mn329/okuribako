@@ -46,6 +46,7 @@ struct FriendDetailView: View {
         }
         .navigationTitle(friend.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { PersonMenu(person: friend, runner: runner) { dismiss() } }
         .warmForm()
         .errorAlert(runner)
     }

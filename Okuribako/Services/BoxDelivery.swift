@@ -8,6 +8,7 @@ protocol BoxDelivery: Sendable {
     func receive(code: String) async throws -> Box
     func fetchContent(for box: Box) async throws -> BoxContent
     func delete(code: String) async throws
+    func report(_ target: ReportTarget, reason: ReportReason) async throws
 }
 
 enum DeliveryError: Error, Equatable {

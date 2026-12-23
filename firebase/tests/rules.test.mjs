@@ -409,3 +409,44 @@ test("通知の宛先は、本人だけが読み書きできる", async () => {
   await assertFails(setDoc(device(login("sender"), "sender"), { updatedAt: serverTimestamp(), name: "余計な情報" }));
   await assertSucceeds(deleteDoc(device(login("sender"), "sender")));
 });
+
+test("自分が送った箱だけは一覧できる。アカウントを消すときに、まとめて消すため", async () => {
+  await send(sender, Date.now() + HOUR);
+  const mine = (db, uid) => getDocs(query(collection(db, "boxes"), where("ownerUid", "==", uid)));
+  const found = await assertSucceeds(mine(sender, "sender"));
+  if (found.size !== 1) throw new Error(`${found.size} 件`);
+  await assertFails(mine(receiver, "sender"));
+  await assertFails(mine(stranger, "sender"));
+});
+
+test("人と箱を通報できる。通報は、だれも読めず、消せない", async () => {
+  const report = (db, target, extra = {}) => setDoc(doc(db, "reports", `receiver_${target}`), {
+    reporterUid: "receiver", kind: "person", target, reason: "harassment", createdAt: serverTimestamp(), ...extra,
+  });
+  await assertSucceeds(report(receiver, "sender"));
+  // もう一度通報しても、失敗しない
+  await assertSucceeds(report(receiver, "sender", { reason: "inappropriate" }));
+  // 箱は、ログインしていない人にも届く
+  await assertSucceeds(report(login("receiver", "anonymous"), BOX, { kind: "box" }));
+  await assertFails(getDoc(doc(receiver, "reports", "receiver_sender")));
+  await assertFails(getDocs(collection(receiver, "reports")));
+  await assertFails(deleteDoc(doc(receiver, "reports", "receiver_sender")));
+  // 他の人になりすまさない
+  await assertFails(report(sender, "someone"));
+  await assertFails(setDoc(doc(sender, "reports", "receiver_x"), { reporterUid: "sender", kind: "person", target: "x", reason: "other", createdAt: serverTimestamp() }));
+  await assertFails(report(stranger, "sender"));
+  await assertFails(report(receiver, "sender", { kind: "その他" }));
+  await assertFails(report(receiver, "sender", { reason: "あ".repeat(31) }));
+  await assertFails(report(receiver, "a".repeat(129)));
+  await assertFails(report(receiver, "sender", { createdAt: Timestamp.fromMillis(0) }));
+  await assertFails(report(receiver, "sender", { memo: "余計な情報" }));
+});
+
+test("申請してきた人をブロックすると、もう申請できない", async () => {
+  await ask("sender", "receiver");
+  const db = login("receiver"), batch = writeBatch(db);
+  batch.set(friendRef(db, "receiver", "sender"), { name: "おくり", via: "blocking", blocked: true });
+  batch.delete(requestRef(db, "receiver", "sender"));
+  await assertSucceeds(batch.commit());
+  await assertFails(ask("sender", "receiver"));
+});

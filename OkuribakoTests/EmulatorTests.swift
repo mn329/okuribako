@@ -125,6 +125,32 @@ struct EmulatorTests {
         try await b.leave(Profile(name: "みなみ", code: codeB))
     }
 
+    /// 通報とブロックが、本物のルールを通る。箱は、アカウントを消すときにまとめて消える
+    @Test func reportsBlocksAndDeletesSentBoxes() async throws {
+        let tag = "\(UInt32.random(in: 100_000...999_999))"
+        let a = FirebaseBootstrap.emulator(name: "ra-\(tag)"), b = FirebaseBootstrap.emulator(name: "rb-\(tag)")
+        let account = FirebaseAccount(a)
+        try await account.link(google("ra\(tag)"))
+        try await FirebaseAccount(b).link(google("rb\(tag)"))
+        let me = Friend(id: try await a.signIn(), name: "あおい"), other = Friend(id: try await b.signIn(), name: "みなみ")
+        try await b.request(me, myName: "みなみ")
+        #expect(try await a.requests().map(\.id) == [other.id])
+        try await a.report(.person(id: other.id), reason: .harassment)
+        try await a.report(.person(id: other.id), reason: .other)
+        try await a.block(other)
+        #expect(try await a.requests().isEmpty)
+        #expect(try await a.friends().isEmpty)
+        await #expect(throws: FriendError.refused) { try await b.request(me, myName: "みなみ") }
+
+        let first = try await a.sendNew(makeBox(), content: BoxContent(message: "1", memories: [Data([1])]))
+        let second = try await a.sendNew(makeBox(), content: BoxContent(message: "2"))
+        let kept = try await b.sendNew(makeBox(), content: BoxContent(message: "3"))
+        try await a.report(.box(code: kept), reason: .inappropriate)
+        try await account.deleteSentBoxes()
+        for code in [first, second] { await #expect(throws: DeliveryError.notFound) { try await b.receive(code: code) } }
+        _ = try await a.receive(code: kept)
+    }
+
     private func google(_ name: String) -> SignInToken {
         .google(idToken: #"{"sub":"\#(name)","email":"\#(name)@example.com","email_verified":true}"#, accessToken: "")
     }

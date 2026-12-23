@@ -30,6 +30,12 @@ final class FakeAccountService: AccountService {
     }
     func signOut() throws { provider = nil }
     func confirm(_ token: SignInToken) async throws { if !confirms { throw AccountError.mismatch } }
+    func deleteSentBoxes() async throws {
+        if friends.isOffline { throw DeliveryError.offline }
+        // 登録やログインを先に消すと、箱を消せる人がいなくなる
+        hasDeletedBoxes = friends.server.profiles[friends.me] != nil && !isDeleted
+    }
+    private(set) var hasDeletedBoxes = false
     func deleteUser() async throws { isDeleted = true }
 }
 
@@ -69,7 +75,7 @@ struct AccountStoreTests {
     @Test func deletingRemovesARegistrationThatWasNeverRestored() async throws {
         let (account, friends, _) = try await reinstalled()
         #expect(friends.profile == nil)
-        try await account.delete(confirmedBy: token)
+        try await account.delete(confirmedBy: token, boxes: fixture.makeStore())
         #expect(server.profiles.isEmpty && server.codes.isEmpty)
     }
 
@@ -168,10 +174,10 @@ struct AccountStoreTests {
         try await friends.join(name: "あおい")
         try await account.signIn(token)
         service.confirms = false
-        await #expect(throws: AccountError.mismatch) { try await account.delete(confirmedBy: token) }
+        await #expect(throws: AccountError.mismatch) { try await account.delete(confirmedBy: token, boxes: fixture.makeStore()) }
         #expect(server.profiles.count == 1 && !service.isDeleted)
         service.confirms = true
-        try await account.delete(confirmedBy: token)
+        try await account.delete(confirmedBy: token, boxes: fixture.makeStore())
         #expect(server.profiles.isEmpty && server.codes.isEmpty && service.isDeleted)
         #expect(friends.profile == nil && !account.isSignedIn)
     }
@@ -211,6 +217,23 @@ struct AccountStoreTests {
         other.existing = "account"
         try await busy.signIn(token, hasNothingToLose: true)
         #expect(busy.isAskingToSwitch && named.profile?.name == "かり")
+    }
+
+    /// 送った箱はサーバーから先に消す。端末の箱は残り、送る前の状態に戻る
+    @Test func deletingAlsoRemovesSentBoxes() async throws {
+        let (account, friends, service) = make()
+        let boxes = StoreFixture().makeStore(delivery: FakeDelivery())
+        try boxes.add(makeBox(), photo: nil)
+        _ = try await boxes.send(boxes.boxes[0])
+        try await friends.join(name: "あおい")
+        try await account.signIn(token)
+        service.friends.isOffline = true
+        await #expect(throws: DeliveryError.offline) { try await account.delete(confirmedBy: token, boxes: boxes) }
+        #expect(boxes.boxes[0].shareCode != nil && !service.isDeleted)
+        service.friends.isOffline = false
+        try await account.delete(confirmedBy: token, boxes: boxes)
+        #expect(service.hasDeletedBoxes && service.isDeleted)
+        #expect(boxes.boxes.count == 1 && boxes.boxes[0].shareCode == nil)
     }
 }
 

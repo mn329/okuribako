@@ -80,7 +80,11 @@ struct FriendsView: View {
         Section {
             ForEach(friends.requests) { person in
                 VStack(alignment: .leading, spacing: 10) {
-                    PersonRow(name: person.name, card: friends.cards[person.id])
+                    HStack {
+                        PersonRow(name: person.name, card: friends.cards[person.id])
+                        Spacer()
+                        PersonMenu(person: person, runner: runner)
+                    }
                     HStack {
                         Button { runner.run { try await friends.approve(person) } } label: { Text("承認").frame(maxWidth: .infinity) }
                             .buttonStyle(.borderedProminent)
@@ -96,7 +100,7 @@ struct FriendsView: View {
         } header: {
             Text("届いた申請")
         } footer: {
-            Text("心当たりのない人は断りましょう。相手に通知は届きません。")
+            Text("心当たりのない人は、断るか、右の「…」からブロックできます。相手に通知は届きません。")
         }
     }
 
