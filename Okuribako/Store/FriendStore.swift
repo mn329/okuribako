@@ -44,7 +44,16 @@ final class FriendStore {
     init(service: (any FriendService)?, directory: URL) {
         self.service = service
         file = directory.appending(path: "friends.json")
-        saved = (try? JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))) ?? Saved()
+        do {
+            saved = try JSONDecoder().decode(Saved.self, from: Data(contentsOf: file))
+        } catch is DecodingError {
+            saved = Saved()
+            // 壊れた登録を上書きしない
+            try? FileManager.default.moveItem(at: file, to: directory.appending(path: "friends-unreadable-\(UUID().uuidString).json"))
+        } catch {
+            // まだ無いか、ロック中などで今だけ読めない
+            saved = Saved()
+        }
         cardFile = directory.appending(path: "cards.json")
         savedCards = (try? JSONDecoder().decode(SavedCards.self, from: Data(contentsOf: cardFile))) ?? SavedCards()
         cards = savedCards.friends

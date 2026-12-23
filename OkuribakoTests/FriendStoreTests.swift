@@ -260,6 +260,30 @@ struct FriendStoreTests {
         #expect(server.devices["a"] == ["token"])
     }
 
+    /// 読めないファイルを上書きすると、コードとフレンドを取り戻せなくなる
+    @Test func setsAsideRegistrationsItCannotRead() async throws {
+        let broken = Data("{壊れた".utf8)
+        try FileManager.default.createDirectory(at: mine.directory, withIntermediateDirectories: true)
+        try broken.write(to: mine.directory.appending(path: "friends.json"))
+        let a = store(mine, me: "a")
+        #expect(a.profile == nil)
+        try await a.join(name: "あおい")
+        let kept = try FileManager.default.contentsOfDirectory(at: mine.directory, includingPropertiesForKeys: nil).filter { $0.lastPathComponent.hasPrefix("friends-unreadable") }
+        #expect(kept.count == 1)
+        #expect(try Data(contentsOf: try #require(kept.first)) == broken)
+    }
+
+    /// ロック中などで読めないだけなら、壊れてはいないので動かさない
+    @Test func keepsRegistrationsThatAreOnlyLocked() async throws {
+        try await store(mine, me: "a").join(name: "あおい")
+        let file = mine.directory.appending(path: "friends.json")
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+        _ = store(mine, me: "a")
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(store(mine, me: "a").profile?.name == "あおい")
+    }
+
     @Test func staysQuietUntilJoined() async throws {
         let a = store(mine, me: "a")
         #expect(try await a.collect(into: mine.makeStore(delivery: delivery)).isEmpty)
