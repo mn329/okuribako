@@ -1,6 +1,6 @@
 # 公開用の文案
 
-App Store への提出は、まだ行っていません。1.0（3）を TestFlight に上げ、説明文・スクリーンショット・分類・年齢制限・価格・配信地域は App Store Connect に記入済みです。残りは、審査用の連絡先とメモ、App のプライバシーの回答です。
+1.0（3）を 2026-12-23 に審査へ提出しました。通ったあとは、App Store Connect で「Release This Version」を押すと公開されます。
 
 ## Bundle ID
 
